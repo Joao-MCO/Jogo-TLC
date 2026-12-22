@@ -1,4 +1,5 @@
 using System.Collections;
+using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
@@ -7,16 +8,23 @@ using UnityEngine.Serialization;
 public class Player : MonoBehaviour
 {
     public int lives = 3;
+
+    public Vector2 spawnPosition = new Vector2(-5.8f, -1f);
     public int collectables = 0;
     public float movementSpeed = 5f;
     public float jumpForce = 10f;
     [FormerlySerializedAs("dobuleJumpForce")]
     public float doubleJumpForce = 5f;
     public float invincibleSeconds = 1f;
+    public float respawnTime = 0.25f;
     public Transform groundCheck;
     public float groundCheckRadius = 0.2f;
     public LayerMask groundLayer;
     public int extraJumpsValue = 1;
+    public GameObject endingUi;
+    public GameObject lifeHud;
+    public GameObject endingTextGameObject;
+
     private int extraJumps;
     private Rigidbody2D rb;
     private bool isGrounded;
@@ -24,14 +32,22 @@ public class Player : MonoBehaviour
     private SpriteRenderer spriteRenderer;
     private bool isDoubleJumping;
     private float invincibleUntil;
+    private TMP_Text lifeText;
+    private TMP_Text endingText;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        lifeText = lifeHud.GetComponent<TMP_Text>();
+        lifeText.text = lives.ToString() + "x";
+        endingText = endingTextGameObject.GetComponent<TMP_Text>();
     }
     void Update()
     {
+        lifeText.text = lives.ToString() + "x";
+
         if (isGrounded)
         {        
             extraJumps = extraJumpsValue;
@@ -72,7 +88,6 @@ public class Player : MonoBehaviour
         SetAnimation(moveInput);
     }
 
-    // Equivalente a Input.GetKeyDown(KeyCode.Space), com suporte a gamepad.
     private bool JumpPressed()
     {
         Keyboard keyboard = Keyboard.current;
@@ -81,7 +96,6 @@ public class Player : MonoBehaviour
             || (gamepad != null && gamepad.buttonSouth.wasPressedThisFrame);
     }
 
-    // Equivalente a Input.GetAxisRaw("Horizontal"): retorna -1, 0 ou 1.
     private float ReadMoveInput()
     {
         float move = 0f;
@@ -143,7 +157,14 @@ public class Player : MonoBehaviour
             StartCoroutine(BlinkRed());
         }
 
-        if (lives <= 0 || collision.gameObject.CompareTag("Die"))
+        if (collision.gameObject.CompareTag("Die"))
+        {
+            lives--;
+            invincibleUntil = Time.time + invincibleSeconds;
+            StartCoroutine(Respawn(invincibleSeconds));
+        }
+
+        if (lives <= 0)
         {
             Die();
         }
@@ -156,8 +177,16 @@ public class Player : MonoBehaviour
         spriteRenderer.color = Color.white;
     }
 
+    private IEnumerator Respawn(float duration)
+    {
+        yield return new WaitForSeconds(duration);
+        transform.position = spawnPosition;
+    }
+
     private void Die()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        endingText.text = "YOU LOSE";
+        endingUi.SetActive(true);
+        Time.timeScale = 0;
     }
 }

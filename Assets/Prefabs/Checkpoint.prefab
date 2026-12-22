@@ -175,3 +175,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81318351d5faec24fbb5c5961284f006, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiscelaneousScript
+  endpoint: 0
+  checkpoint: 1
+  endingUi: {fileID: 0}
+  nextLevelGameObject: {fileID: 0}
+  endingTextGameObject: {fileID: 0}
+  player: {fileID: 0}
