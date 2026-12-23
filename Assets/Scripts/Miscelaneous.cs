@@ -12,16 +12,25 @@ public class Miscelaneous : MonoBehaviour
     public GameObject endingTextGameObject;
     public GameObject nextLevelGameObject;
     public GameObject player;
+    public AudioClip startClip;
+
+    public AudioClip checkpointClip;
+    public AudioClip endpointClip;
     private bool isTriggered;
     private Animator animator;
     private Button nextLevelButton;
     private TMP_Text endingText;
+    private AudioSource audioSource;
+
+
 
     void Start()
     {
         animator = GetComponent<Animator>();
         nextLevelButton = nextLevelGameObject.GetComponent<Button>();
         endingText = endingTextGameObject.GetComponent<TMP_Text>();
+        audioSource = GetComponent<AudioSource>();
+
 
     }
 
@@ -32,9 +41,25 @@ public class Miscelaneous : MonoBehaviour
             StartCoroutine(Trigger());
             if (checkpoint)
             {
+                PlaySFX(checkpointClip);
                 player.GetComponent<Player>().spawnPosition = new Vector2(this.transform.position.x, this.transform.position.y);
+            } 
+            else if (endpoint)
+            {
+                PlaySFX(endpointClip);
+            }
+            else
+            {
+                PlaySFX(startClip);
             }
         }
+    }
+
+    private void PlaySFX(AudioClip audioClip, float volume=1f)
+    {
+        audioSource.clip = audioClip;
+        audioSource.volume = volume;
+        audioSource.Play();
     }
 
     IEnumerator Trigger()

@@ -175,3 +175,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 81318351d5faec24fbb5c5961284f006, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MiscelaneousScript
+  endpoint: 0
+  checkpoint: 0
+  endingUi: {fileID: 0}
+  endingTextGameObject: {fileID: 0}
+  nextLevelGameObject: {fileID: 0}
+  player: {fileID: 0}
+  startClip: {fileID: 8300000, guid: 16c2014c8ef50476c8d7b7b8f1e3205f, type: 3}
+  checkpointClip: {fileID: 8300000, guid: da4a2622abe334cb488e9a1baf0c8349, type: 3}
+  endpointClip: {fileID: 8300000, guid: 7cc7d37818ed341adae32e6fe9d640b5, type: 3}

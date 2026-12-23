@@ -19,11 +19,16 @@ public class Collectable : MonoBehaviour
     public CollectableType collectable;
     private Animator animator;
     private bool isCollected;
+    private AudioSource audioSource;
+    public AudioClip collectedClip;
+
+
 
     void Start()
     {
         animator = GetComponent<Animator>();
         animator.Play(collectable.ToString());
+        audioSource = GetComponent<AudioSource>();
     }
 
     void OnTriggerEnter2D(Collider2D collision)
@@ -34,7 +39,15 @@ public class Collectable : MonoBehaviour
         isCollected = true;
         GetComponent<Collider2D>().enabled = false;
         player.collectables += 1;
+        PlaySFX(collectedClip);
         StartCoroutine(Collected());
+    }
+
+    private void PlaySFX(AudioClip audioClip, float volume=1f)
+    {
+        audioSource.clip = audioClip;
+        audioSource.volume = volume;
+        audioSource.Play();
     }
 
     IEnumerator Collected()

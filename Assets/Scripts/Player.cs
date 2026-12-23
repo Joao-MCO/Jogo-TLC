@@ -24,12 +24,15 @@ public class Player : MonoBehaviour
     public GameObject endingUi;
     public GameObject lifeHud;
     public GameObject endingTextGameObject;
+    public AudioClip jumpClip;
+    public AudioClip hurtClip;
 
     private int extraJumps;
     private Rigidbody2D rb;
     private bool isGrounded;
     private Animator animator;
     private SpriteRenderer spriteRenderer;
+    private AudioSource audioSource;
     private bool isDoubleJumping;
     private float invincibleUntil;
     private TMP_Text lifeText;
@@ -40,6 +43,7 @@ public class Player : MonoBehaviour
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
+        audioSource = GetComponent<AudioSource>();
         lifeText = lifeHud.GetComponent<TMP_Text>();
         lifeText.text = lives.ToString() + "x";
         endingText = endingTextGameObject.GetComponent<TMP_Text>();
@@ -59,10 +63,12 @@ public class Player : MonoBehaviour
             if (isGrounded)
             {
                 rb.linearVelocity = new Vector2(rb.linearVelocityX, jumpForce);
+                PlaySFX(jumpClip);
             }
             else if(extraJumps > 0)
             {
                 rb.linearVelocity = new Vector2(rb.linearVelocityX, doubleJumpForce);
+                PlaySFX(jumpClip);
                 isDoubleJumping = true;
                 extraJumps--;
             }
@@ -155,6 +161,7 @@ public class Player : MonoBehaviour
             invincibleUntil = Time.time + invincibleSeconds;
             rb.linearVelocity = new Vector2(rb.linearVelocityX, jumpForce);
             StartCoroutine(BlinkRed());
+            PlaySFX(hurtClip);
         }
 
         if (collision.gameObject.CompareTag("Die"))
@@ -188,5 +195,12 @@ public class Player : MonoBehaviour
         endingText.text = "YOU LOSE";
         endingUi.SetActive(true);
         Time.timeScale = 0;
+    }
+
+    private void PlaySFX(AudioClip audioClip, float volume=1f)
+    {
+        audioSource.clip = audioClip;
+        audioSource.volume = volume;
+        audioSource.Play();
     }
 }
