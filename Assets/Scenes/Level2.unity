@@ -365,7 +365,7 @@ GameObject:
   - component: {fileID: 464486060}
   - component: {fileID: 464486059}
   - component: {fileID: 464486058}
-  - component: {fileID: 464486057}
+  - component: {fileID: 464486061}
   m_Layer: 5
   m_Name: NextLevel
   m_TagString: Untagged
@@ -393,18 +393,6 @@ RectTransform:
   m_AnchoredPosition: {x: 281, y: -176}
   m_SizeDelta: {x: 320, y: 60}
   m_Pivot: {x: 0.5, y: 0.5}
---- !u!114 &464486057
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 464486055}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e2809c18cf9fda74a9e0d06f101f24b4, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::RestartGame
 --- !u!114 &464486058
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -449,7 +437,7 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls:
-      - m_Target: {fileID: 464486057}
+      - m_Target: {fileID: 0}
         m_TargetAssemblyTypeName: RestartGame, Assembly-CSharp
         m_MethodName: LoadCurrentScene
         m_Mode: 1
@@ -499,6 +487,19 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 464486055}
   m_CullTransparentMesh: 1
+--- !u!114 &464486061
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 464486055}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 090fefe057d025543a9b0f1dee7b9cb0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NextLevel
+  nextLevelName: 
 --- !u!1 &519420028
 GameObject:
   m_ObjectHideFlags: 0
