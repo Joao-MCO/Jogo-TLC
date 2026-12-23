@@ -1,4 +1,3 @@
-using System.Collections;
 using UnityEngine;
 
 // Os nomes devem bater com os estados do Animator.
@@ -17,43 +16,26 @@ public enum CollectableType
 public class Collectable : MonoBehaviour
 {
     public CollectableType collectable;
-    private Animator animator;
-    private bool isCollected;
-    private AudioSource audioSource;
     public AudioClip collectedClip;
 
+    private Animator animator;
+    private bool isCollected;
 
-
-    void Start()
+    private void Start()
     {
         animator = GetComponent<Animator>();
         animator.Play(collectable.ToString());
-        audioSource = GetComponent<AudioSource>();
     }
 
-    void OnTriggerEnter2D(Collider2D collision)
+    private void OnTriggerEnter2D(Collider2D collision)
     {
-        if (isCollected || !collision.gameObject.CompareTag("Player")) return;
-        if (!collision.gameObject.TryGetComponent(out Player player)) return;
+        if (isCollected || !collision.TryGetComponent(out Player player)) return;
 
         isCollected = true;
         GetComponent<Collider2D>().enabled = false;
-        player.collectables += 1;
-        PlaySFX(collectedClip);
-        StartCoroutine(Collected());
-    }
-
-    private void PlaySFX(AudioClip audioClip, float volume=1f)
-    {
-        audioSource.clip = audioClip;
-        audioSource.volume = volume;
-        audioSource.Play();
-    }
-
-    IEnumerator Collected()
-    {
+        player.Collect();
+        GetComponent<AudioSource>().PlayOneShot(collectedClip);
         animator.Play("Collected");
-        yield return new WaitForSeconds(0.5f);
-        Destroy(gameObject);
+        Destroy(gameObject, 0.5f);
     }
 }

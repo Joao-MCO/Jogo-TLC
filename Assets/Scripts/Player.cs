@@ -1,16 +1,13 @@
 using System.Collections;
-using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
-using UnityEngine.SceneManagement;
 using UnityEngine.Serialization;
 
+[RequireComponent(typeof(Rigidbody2D), typeof(Animator), typeof(SpriteRenderer))]
+[RequireComponent(typeof(AudioSource))]
 public class Player : MonoBehaviour
 {
     public int lives = 3;
-
-    public Vector2 spawnPosition = new Vector2(-5.8f, -1f);
-    public int collectables = 0;
     public float movementSpeed = 5f;
     public float jumpForce = 10f;
     [FormerlySerializedAs("dobuleJumpForce")]
@@ -21,77 +18,137 @@ public class Player : MonoBehaviour
     public float groundCheckRadius = 0.2f;
     public LayerMask groundLayer;
     public int extraJumpsValue = 1;
-    public GameObject endingUi;
-    public GameObject lifeHud;
-    public GameObject endingTextGameObject;
     public AudioClip jumpClip;
     public AudioClip hurtClip;
 
+    public int Collectables { get; private set; }
+    public Vector2 SpawnPosition { get; private set; }
+
     private int extraJumps;
     private Rigidbody2D rb;
-    private bool isGrounded;
     private Animator animator;
     private SpriteRenderer spriteRenderer;
     private AudioSource audioSource;
+    private LevelUI ui;
+    private MovingPlatform platform;
+    private bool isGrounded;
     private bool isDoubleJumping;
+    private bool isRespawning;
+    private bool isFinished;
     private float invincibleUntil;
-    private TMP_Text lifeText;
-    private TMP_Text endingText;
 
-    void Start()
+    private void Awake()
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
         audioSource = GetComponent<AudioSource>();
-        lifeText = lifeHud.GetComponent<TMP_Text>();
-        lifeText.text = lives.ToString() + "x";
-        endingText = endingTextGameObject.GetComponent<TMP_Text>();
+        SpawnPosition = transform.position;
     }
-    void Update()
+
+    private void Start()
     {
-        lifeText.text = lives.ToString() + "x";
+        ui = FindAnyObjectByType<LevelUI>();
+        ui.SetLives(lives);
+        ui.SetCollectables(Collectables);
+    }
+
+    private void Update()
+    {
+        // Update continua rodando com timeScale 0.
+        if (Time.timeScale == 0f || isRespawning) return;
 
         if (isGrounded)
-        {        
+        {
             extraJumps = extraJumpsValue;
             isDoubleJumping = false;
         }
 
-        if (JumpPressed())
-        {
-            if (isGrounded)
-            {
-                rb.linearVelocity = new Vector2(rb.linearVelocityX, jumpForce);
-                PlaySFX(jumpClip);
-            }
-            else if(extraJumps > 0)
-            {
-                rb.linearVelocity = new Vector2(rb.linearVelocityX, doubleJumpForce);
-                PlaySFX(jumpClip);
-                isDoubleJumping = true;
-                extraJumps--;
-            }
-        }
+        if (!JumpPressed()) return;
 
+        if (isGrounded)
+        {
+            Jump(jumpForce);
+        }
+        else if (extraJumps > 0)
+        {
+            isDoubleJumping = true;
+            extraJumps--;
+            Jump(doubleJumpForce);
+        }
     }
 
     private void FixedUpdate()
     {
-        isGrounded = Physics2D.OverlapCircle(
-            groundCheck.position,
-            groundCheckRadius,
-            groundLayer
-        );
+        if (isRespawning) return;
+
+        Collider2D ground = Physics2D.OverlapCircle(groundCheck.position, groundCheckRadius, groundLayer);
+        isGrounded = ground != null;
+        platform = isGrounded ? ground.GetComponentInParent<MovingPlatform>() : null;
 
         float moveInput = ReadMoveInput();
-
-        rb.linearVelocity = new Vector2(
-            moveInput * movementSpeed,
-            rb.linearVelocityY
-        );
+        Vector2 velocity = new Vector2(moveInput * movementSpeed, rb.linearVelocityY);
+        if (platform != null)
+        {
+            velocity.x += platform.Velocity.x;
+            // Acompanha a descida; a subida quem resolve é a colisão.
+            if (platform.Velocity.y < 0f && velocity.y <= 0f) velocity.y = platform.Velocity.y;
+        }
+        rb.linearVelocity = velocity;
 
         SetAnimation(moveInput);
+    }
+
+    public void Collect()
+    {
+        Collectables++;
+        ui.SetCollectables(Collectables);
+    }
+
+    public void SetCheckpoint(Vector2 position)
+    {
+        SpawnPosition = position;
+    }
+
+    /// <summary>Fase vencida: o jogador não pode mais tomar dano.</summary>
+    public void Finish()
+    {
+        isFinished = true;
+    }
+
+    private void OnCollisionEnter2D(Collision2D collision)
+    {
+        if (isFinished || isRespawning) return;
+
+        bool fell = collision.gameObject.CompareTag("Die");
+        bool hurt = collision.gameObject.CompareTag("Damage") && Time.time >= invincibleUntil;
+        if (!fell && !hurt) return;
+
+        lives--;
+        invincibleUntil = Time.time + invincibleSeconds;
+        ui.SetLives(lives);
+        if (hurt) audioSource.PlayOneShot(hurtClip);
+
+        if (lives <= 0)
+        {
+            isFinished = true;
+            ui.ShowDefeat();
+        }
+        else if (fell)
+        {
+            StartCoroutine(Respawn());
+        }
+        else
+        {
+            rb.linearVelocity = new Vector2(rb.linearVelocityX, jumpForce);
+            StartCoroutine(BlinkRed());
+        }
+    }
+
+    private void Jump(float force)
+    {
+        rb.linearVelocity = new Vector2(rb.linearVelocityX, force);
+        audioSource.PlayOneShot(jumpClip);
     }
 
     private bool JumpPressed()
@@ -125,56 +182,16 @@ public class Player : MonoBehaviour
 
     private void SetAnimation(float moveInput)
     {
-        if(isGrounded)
+        if (moveInput != 0f)
         {
-            if(moveInput == 0)
-            {
-                animator.Play("Idle");
-            }else
-            {
-                Vector3 scale = animator.transform.localScale;
-                scale.x = Mathf.Abs(scale.x) * Mathf.Sign(moveInput);
-                animator.transform.localScale = scale;
-                animator.Play("Walk");
-            }
-        }
-        else
-        {
-            if(rb.linearVelocityY > 0)
-            {
-                if(isDoubleJumping) animator.Play("Double Jump");
-                else animator.Play("Jump");
-                
-            }
-            else
-            {
-                animator.Play("Fall");
-            }
-        }
-    }
-
-    private void OnCollisionEnter2D(Collision2D collision)
-    {
-        if (collision.gameObject.CompareTag("Damage") && Time.time >= invincibleUntil)
-        {
-            lives--;
-            invincibleUntil = Time.time + invincibleSeconds;
-            rb.linearVelocity = new Vector2(rb.linearVelocityX, jumpForce);
-            StartCoroutine(BlinkRed());
-            PlaySFX(hurtClip);
+            Vector3 scale = transform.localScale;
+            scale.x = Mathf.Abs(scale.x) * Mathf.Sign(moveInput);
+            transform.localScale = scale;
         }
 
-        if (collision.gameObject.CompareTag("Die"))
-        {
-            lives--;
-            invincibleUntil = Time.time + invincibleSeconds;
-            StartCoroutine(Respawn(invincibleSeconds));
-        }
-
-        if (lives <= 0)
-        {
-            Die();
-        }
+        if (isGrounded) animator.Play(moveInput == 0f ? "Idle" : "Walk");
+        else if (rb.linearVelocityY > 0f) animator.Play(isDoubleJumping ? "Double Jump" : "Jump");
+        else animator.Play("Fall");
     }
 
     private IEnumerator BlinkRed()
@@ -184,23 +201,14 @@ public class Player : MonoBehaviour
         spriteRenderer.color = Color.white;
     }
 
-    private IEnumerator Respawn(float duration)
+    private IEnumerator Respawn()
     {
-        yield return new WaitForSeconds(duration);
-        transform.position = spawnPosition;
-    }
-
-    private void Die()
-    {
-        endingText.text = "YOU LOSE";
-        endingUi.SetActive(true);
-        Time.timeScale = 0;
-    }
-
-    private void PlaySFX(AudioClip audioClip, float volume=1f)
-    {
-        audioSource.clip = audioClip;
-        audioSource.volume = volume;
-        audioSource.Play();
+        isRespawning = true;
+        yield return new WaitForSeconds(respawnTime);
+        rb.linearVelocity = Vector2.zero;
+        rb.position = SpawnPosition;
+        transform.position = SpawnPosition;
+        invincibleUntil = Time.time + invincibleSeconds;
+        isRespawning = false;
     }
 }
