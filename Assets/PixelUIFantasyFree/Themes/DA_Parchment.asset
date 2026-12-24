@@ -1,0 +1,211 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b081b01b10f334413754dd8379da1f37, type: 3}
+  m_Name: DA_Parchment
+  m_EditorClassIdentifier: HeyHeyThere.PixelUIFantasyFree::HeyHeyThere.PixelUIFantasyFree.PixelTheme
+  names:
+  - Panel
+  - Window
+  - InsetPanel
+  - PortraitPanel
+  - SkillSlot
+  - ActiveSkillSlot
+  - ParchmentPanel
+  - CommonSlot
+  - UncommonSlot
+  - RareSlot
+  - EpicSlot
+  - LegendarySlot
+  - Label
+  - Title
+  - Ink
+  - Nameplate
+  - Ribbon
+  - Button
+  - Checkbox
+  - Radio
+  - Slider
+  - Bar
+  - RedBar
+  - BlueBar
+  - GreenBar
+  - GoldBar
+  - Scrollbar
+  - ScrollView
+  - InputField
+  - Dropdown
+  - Tabs
+  - Tooltip
+  - Separator
+  prefabs:
+  - {fileID: 1746921847506523842, guid: cf47791e1e4bf1eda033270145019c0e, type: 3}
+  - {fileID: 8726615225036372246, guid: 55f92ca9e96da48b63e3fbd6d76b6d68, type: 3}
+  - {fileID: 870734099669735607, guid: b0bc7ac94a3077ea773922db9b49c886, type: 3}
+  - {fileID: 2467117496743398359, guid: 29419f66b474f0edf2e2d6e136dfc7a2, type: 3}
+  - {fileID: 8354604281172599842, guid: 3412fdc65373df497a6271364bd4940d, type: 3}
+  - {fileID: 5507474024362587298, guid: 47a5fa423374a1c4d02f96c52322377c, type: 3}
+  - {fileID: 1656468044271229469, guid: 2adca23d7bb1c64e681baf4ecfb67bfe, type: 3}
+  - {fileID: 3756315374409861686, guid: 0de24df6e4fd1ea53151fd60ad43399c, type: 3}
+  - {fileID: 2390401450378809005, guid: 58361fb378c988e145113c6d01110354, type: 3}
+  - {fileID: 763636852468256144, guid: 6d6d93af2761fba4870078ef5ae177ae, type: 3}
+  - {fileID: 2861961874328045853, guid: 53e0812b0ddf69e7595a1a739909364e, type: 3}
+  - {fileID: 1670134235043176837, guid: d1c472f55e41b875efb1158b76042f00, type: 3}
+  - {fileID: 879653071721680085, guid: e837f9e64f15868ac0570e32b4568179, type: 3}
+  - {fileID: 5670175040843827321, guid: f1f911d2f972e8b2bf648de739dd9b2a, type: 3}
+  - {fileID: 4635863147738665388, guid: 0e7c9a43f4ad4652364edb8d49fd7151, type: 3}
+  - {fileID: 543855409403808320, guid: b99c45b6d959a883c6c52001210ce619, type: 3}
+  - {fileID: 4509939315387104641, guid: 2269baad6facee8d7133263a444d0f61, type: 3}
+  - {fileID: 7813976103717388058, guid: b0784c45c91092bcebba53109d5b1c23, type: 3}
+  - {fileID: 2402899000347470147, guid: cf85b8b9fa73d2d24f37257ee419ba05, type: 3}
+  - {fileID: 8826280923058890597, guid: 92f21898f902246c3376d049cf44a88b, type: 3}
+  - {fileID: 4432029359749296810, guid: 24d9cbd87fc4b0ec460f126854c76315, type: 3}
+  - {fileID: 8433801340077500060, guid: 1cd72617a76f0f55663eb98427ca6054, type: 3}
+  - {fileID: 3824514767004551060, guid: 1acf9a095e6130599a104273536d2af7, type: 3}
+  - {fileID: 517751278663961093, guid: 04cccefc067926098511ad4c83d936e6, type: 3}
+  - {fileID: 7618380171205698906, guid: 537ab9ba36b74984c696dbe1d985d9e8, type: 3}
+  - {fileID: 7985538414727939600, guid: b4e8f2dedd14c424a1fe737cf453b699, type: 3}
+  - {fileID: 380335008604420460, guid: e12dfea3fb117895b00e127fe74f56c5, type: 3}
+  - {fileID: 2823191381963173422, guid: ab1c64672080afa79d76a4ac4a833470, type: 3}
+  - {fileID: 2320762238216005401, guid: b43e01041702b7db5e413d6418f3cfdb, type: 3}
+  - {fileID: 978929940060083746, guid: 5e0971bbab2e4d5fbeffcbcac9f691d5, type: 3}
+  - {fileID: 5034712279323387837, guid: 6bd633dfc530e48fd4febf1132b75d23, type: 3}
+  - {fileID: 6429397150006655195, guid: 6aa4c185e5afad7526e677f763ea8078, type: 3}
+  - {fileID: 9213596510209253753, guid: d46f94c79ed47e3fff702c9c3e9cc1d9, type: 3}
+  iconColor: {r: 1, g: 1, b: 1, a: 1}
+  colorNames:
+  - Button/font_color
+  - Button/font_hover_color
+  - Button/font_pressed_color
+  - Button/font_hover_pressed_color
+  - Button/font_focus_color
+  - Button/font_disabled_color
+  - Button/icon_normal_color
+  - Button/icon_hover_color
+  - Button/icon_pressed_color
+  - Button/icon_hover_pressed_color
+  - Button/icon_focus_color
+  - Button/icon_disabled_color
+  - OptionButton/font_color
+  - OptionButton/font_hover_color
+  - OptionButton/font_pressed_color
+  - OptionButton/font_hover_pressed_color
+  - OptionButton/font_focus_color
+  - OptionButton/font_disabled_color
+  - OptionButton/icon_normal_color
+  - OptionButton/icon_hover_color
+  - OptionButton/icon_pressed_color
+  - OptionButton/icon_hover_pressed_color
+  - OptionButton/icon_focus_color
+  - OptionButton/icon_disabled_color
+  - Label/font_color
+  - Label/font_shadow_color
+  - CheckBox/font_color
+  - CheckBox/font_hover_color
+  - CheckBox/font_pressed_color
+  - CheckBox/font_hover_pressed_color
+  - CheckBox/font_focus_color
+  - ProgressBar/font_color
+  - ProgressBar/font_outline_color
+  - TabContainer/font_selected_color
+  - TabContainer/font_unselected_color
+  - TabContainer/font_hovered_color
+  - LineEdit/font_color
+  - LineEdit/font_placeholder_color
+  - LineEdit/caret_color
+  - LineEdit/selection_color
+  - TooltipLabel/font_color
+  - PopupMenu/font_color
+  - PopupMenu/font_hover_color
+  - Title/font_color
+  - Title/font_shadow_color
+  - Ink/font_color
+  - Ink/font_shadow_color
+  - Nameplate/font_color
+  - Nameplate/font_shadow_color
+  - Ribbon/font_color
+  - Ribbon/font_shadow_color
+  - TabBar/font_selected_color
+  - TabBar/font_unselected_color
+  - TabBar/font_hovered_color
+  - TextEdit/font_color
+  - TextEdit/font_placeholder_color
+  - TextEdit/caret_color
+  - TextEdit/selection_color
+  - RichTextLabel/default_color
+  - RichTextLabel/font_shadow_color
+  - ItemList/font_color
+  - ItemList/font_hovered_color
+  - ItemList/font_selected_color
+  colors:
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.157, g: 0.157, b: 0.18, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 0.4}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.157, g: 0.157, b: 0.18, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 1}
+  - {r: 1, g: 1, b: 1, a: 0.4}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.114, g: 0.067, b: 0.047, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.114, g: 0.067, b: 0.047, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.114, g: 0.067, b: 0.047, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.729, g: 0.643, b: 0.49, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.259, g: 0.157, b: 0.11, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0.5}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.114, g: 0.067, b: 0.047, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.729, g: 0.643, b: 0.49, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.259, g: 0.157, b: 0.11, a: 1}
+  - {r: 0.227, g: 0.133, b: 0.094, a: 1}
+  - {r: 0.204, g: 0.157, b: 0.118, a: 0}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
+  - {r: 0.925, g: 0.824, b: 0.627, a: 1}
