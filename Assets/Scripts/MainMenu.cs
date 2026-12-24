@@ -1,14 +1,91 @@
+using System.Linq;
+using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 public class MainMenu : MonoBehaviour
 {
+    [SerializeField] private GameObject[] mainButtons;
+    [SerializeField] private GameObject levelSelect;
+    [SerializeField] private GameObject accountPanel;
+    [SerializeField] private GameObject accountButton;
+    [SerializeField] private GameObject quitButton;
+    [Tooltip("Na mesma ordem de LevelProgress.Levels.")]
+    [SerializeField] private Button[] levelButtons;
+
+    private void Awake()
+    {
+        // No navegador não há o que encerrar.
+        if (Application.platform != RuntimePlatform.WebGLPlayer) return;
+        quitButton.SetActive(false);
+        mainButtons = mainButtons.Where(button => button != quitButton).ToArray();
+    }
+
+    private async void Start()
+    {
+        // Traz o progresso da nuvem antes de o jogador abrir a seleção de fases.
+        await CloudAccount.Restore();
+        if (this != null && levelSelect.activeSelf) StartGame();
+    }
+
+    private void Update()
+    {
+        if (!levelSelect.activeSelf && !accountPanel.activeSelf) return;
+        Keyboard keyboard = Keyboard.current;
+        Gamepad gamepad = Gamepad.current;
+        if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame)) Back();
+    }
+
     public void StartGame()
     {
-        SceneLoader.Load("Level1");
+        ShowLevelSelect(true);
+        Button latest = levelButtons[0];
+        for (int i = 0; i < levelButtons.Length; i++)
+        {
+            bool unlocked = LevelProgress.IsUnlocked(i);
+            levelButtons[i].interactable = unlocked;
+            levelButtons[i].GetComponentInChildren<TMP_Text>().text =
+                unlocked ? "FASE " + (i + 1) : "FASE " + (i + 1) + " - BLOQUEADA";
+            if (unlocked) latest = levelButtons[i];
+        }
+        Select(latest.gameObject);
+    }
+
+    public void OpenAccount()
+    {
+        foreach (GameObject button in mainButtons) button.SetActive(false);
+        accountPanel.SetActive(true);
+    }
+
+    public void Back()
+    {
+        bool fromAccount = accountPanel.activeSelf;
+        accountPanel.SetActive(false);
+        ShowLevelSelect(false);
+        Select(fromAccount ? accountButton : mainButtons[0]);
+    }
+
+    public void LoadLevel(string sceneName)
+    {
+        SceneLoader.Load(sceneName);
     }
 
     public void QuitGame()
     {
         Application.Quit();
+    }
+
+    private void ShowLevelSelect(bool show)
+    {
+        foreach (GameObject button in mainButtons) button.SetActive(!show);
+        levelSelect.SetActive(show);
+    }
+
+    private static void Select(GameObject target)
+    {
+        if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(target);
     }
 }

@@ -2,6 +2,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 /// <summary>HUD, pause e tela de fim de uma fase.</summary>
@@ -49,14 +50,16 @@ public class LevelUI : MonoBehaviour
 
     public void ShowVictory()
     {
-        ShowEnding("YOU WIN", true);
+        LevelProgress.Complete(SceneManager.GetActiveScene().name);
+        ShowEnding("VOCÊ VENCEU", true);
     }
 
     public void ShowDefeat()
     {
-        ShowEnding("YOU LOSE", false);
+        ShowEnding("VOCÊ PERDEU", false);
     }
 
+    public void Pause() => SetPaused(true);
     public void Resume() => SetPaused(false);
     public void Restart() => SceneLoader.Reload();
     public void NextLevel() => SceneLoader.Load(nextSceneName);
@@ -66,11 +69,14 @@ public class LevelUI : MonoBehaviour
     {
         pausePanel.SetActive(false);
         endingText.text = message;
+        // A última fase não tem próxima: resta o botão de menu do painel.
+        bool hasNext = nextSceneName != SceneLoader.MainMenuScene;
+        nextLevelButton.gameObject.SetActive(hasNext);
         nextLevelButton.interactable = won;
         endingPanel.SetActive(true);
         Time.timeScale = 0f;
-        // Na derrota o primeiro botão ativo do painel é o de reiniciar.
-        Select(won ? nextLevelButton : endingPanel.GetComponentInChildren<Button>());
+        // Na derrota o foco vai para o primeiro botão do painel, o de reiniciar.
+        Select(won && hasNext ? nextLevelButton : endingPanel.GetComponentInChildren<Button>());
     }
 
     // Seleção só com gamepad: com teclado, a barra de espaço acionaria o botão sem querer.
