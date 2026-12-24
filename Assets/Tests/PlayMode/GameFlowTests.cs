@@ -2,6 +2,7 @@ using System.Collections;
 using NUnit.Framework;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
@@ -10,16 +11,29 @@ using UnityEngine.UI;
 public class GameFlowTests : InputTestFixture
 {
     private Keyboard keyboard;
+    private string savedOwner;
+    private int savedProgress;
 
     public override void Setup()
     {
         base.Setup();
+        // Os testes rodam como visitante, sem rede; a conta e o progresso voltam no fim.
+        savedOwner = LevelProgress.Owner;
+        PlayerPrefs.SetString(LevelProgress.OwnerPref, "");
+        savedProgress = PlayerPrefs.GetInt(LevelProgress.Key, 0);
+        PlayerPrefs.DeleteKey(LevelProgress.Key);
         keyboard = InputSystem.AddDevice<Keyboard>();
     }
 
     public override void TearDown()
     {
         Time.timeScale = 1f;
+        // O teclado virtual dos botões de toque precisa sair antes de o input de teste ser desfeito.
+        var touch = Object.FindAnyObjectByType<TouchOnly>();
+        if (touch != null) touch.gameObject.SetActive(false);
+        PlayerPrefs.SetString(LevelProgress.OwnerPref, "");
+        PlayerPrefs.SetInt(LevelProgress.Key, savedProgress);
+        PlayerPrefs.SetString(LevelProgress.OwnerPref, savedOwner);
         base.TearDown();
     }
 
@@ -66,9 +80,7 @@ public class GameFlowTests : InputTestFixture
         var quit = GameObject.Find("Quit").GetComponent<Button>().onClick;
         Assert.IsNotNull(quit.GetPersistentTarget(0));
         Assert.AreEqual("QuitGame", quit.GetPersistentMethodName(0));
-        GameObject.Find("Start").GetComponent<Button>().onClick.Invoke();
-        yield return null;
-        yield return null;
+        yield return PlayFirstLevel();
         Assert.AreEqual("Level1", Scene);
 
         UI.SetPaused(true);
@@ -78,11 +90,116 @@ public class GameFlowTests : InputTestFixture
         Assert.AreEqual(SceneLoader.MainMenuScene, Scene);
         Assert.AreEqual(1f, Time.timeScale);
 
-        GameObject.Find("Start").GetComponent<Button>().onClick.Invoke();
-        yield return null;
-        yield return null;
+        yield return PlayFirstLevel();
         Assert.AreEqual("Level1", Scene);
         Assert.AreEqual(1f, Time.timeScale);
+    }
+
+    private static Button Find(string name) => GameObject.Find(name).GetComponent<Button>();
+
+    private static IEnumerator PlayFirstLevel()
+    {
+        Find("Start").onClick.Invoke();
+        Find("Level1Button").onClick.Invoke();
+        yield return null;
+        yield return null;
+    }
+
+    [UnityTest]
+    public IEnumerator WinningALevelUnlocksTheNext()
+    {
+        yield return Load(SceneLoader.MainMenuScene);
+        Find("Start").onClick.Invoke();
+        Assert.IsTrue(Find("Level1Button").interactable);
+        Assert.IsFalse(Find("Level2Button").interactable);
+        Find("Back").onClick.Invoke();
+        Assert.IsNotNull(GameObject.Find("Start"));
+
+        yield return Load("Level1");
+        UI.ShowVictory();
+
+        yield return Load(SceneLoader.MainMenuScene);
+        Find("Start").onClick.Invoke();
+        Assert.IsTrue(Find("Level2Button").interactable);
+        Find("Level2Button").onClick.Invoke();
+        yield return null;
+        yield return null;
+        Assert.AreEqual("Level2", Scene);
+    }
+
+    [Test]
+    public void GuestProgressMovesToTheFirstAccountOnly()
+    {
+        const string first = "teste-a", second = "teste-b";
+        try
+        {
+            LevelProgress.Complete("Level1");
+            LevelProgress.SetOwner(first);
+            Assert.AreEqual(1, LevelProgress.Completed);
+            Assert.IsFalse(LevelProgress.Raise(0), "a nuvem atrasada não pode apagar o avanço");
+            LevelProgress.Raise(99);
+            Assert.AreEqual(LevelProgress.Levels.Length, LevelProgress.Completed);
+
+            LevelProgress.SetOwner("");
+            Assert.AreEqual(0, LevelProgress.Completed);
+            LevelProgress.SetOwner(second);
+            Assert.AreEqual(0, LevelProgress.Completed);
+            LevelProgress.SetOwner(first);
+            Assert.AreEqual(LevelProgress.Levels.Length, LevelProgress.Completed);
+        }
+        finally
+        {
+            foreach (var id in new[] { first, second })
+            {
+                PlayerPrefs.SetString(LevelProgress.OwnerPref, id);
+                LevelProgress.Forget();
+            }
+        }
+    }
+
+    [Test]
+    public void SignUpRulesAreChecked()
+    {
+        Assert.IsNull(CloudAccount.Validate("jogador_1", "Abcdef1!"));
+        Assert.IsNotNull(CloudAccount.Validate("ab", "Abcdef1!"));
+        Assert.IsNotNull(CloudAccount.Validate("joão", "Abcdef1!"));
+        Assert.IsNotNull(CloudAccount.Validate("jogador", "abcdef1!"));
+        Assert.IsNotNull(CloudAccount.Validate("jogador", "Abcdefg1"));
+    }
+
+    [UnityTest]
+    public IEnumerator AccountPanelOpensAndCloses()
+    {
+        yield return Load(SceneLoader.MainMenuScene);
+        Find("Account").onClick.Invoke();
+        Assert.IsNotNull(GameObject.Find("SignIn"));
+        Assert.IsNull(GameObject.Find("Start"));
+        Find("AccountBack").onClick.Invoke();
+        Assert.IsNotNull(GameObject.Find("Start"));
+    }
+
+    [UnityTest]
+    public IEnumerator DefeatOnFirstLevelAllowsMenu()
+    {
+        yield return Load("Level1");
+        UI.ShowDefeat();
+        Assert.IsFalse(Find("NextLevel").interactable);
+        Find("EndMenuButton").onClick.Invoke();
+        yield return null;
+        yield return null;
+        Assert.AreEqual(SceneLoader.MainMenuScene, Scene);
+    }
+
+    [UnityTest]
+    public IEnumerator DefeatOnLastLevelStillAllowsMenu()
+    {
+        yield return Load("Level2");
+        UI.ShowDefeat();
+        Assert.IsNull(GameObject.Find("NextLevel"), "a última fase não tem próxima");
+        Find("EndMenuButton").onClick.Invoke();
+        yield return null;
+        yield return null;
+        Assert.AreEqual(SceneLoader.MainMenuScene, Scene);
     }
 
     [UnityTest]
@@ -131,6 +248,36 @@ public class GameFlowTests : InputTestFixture
     }
 
     [UnityTest]
+    public IEnumerator TouchControlsPressKeysAndPause()
+    {
+        // O InputTestFixture liga uma checagem interna do cache de leitura (que o jogo não usa)
+        // e ela acusa o teclado virtual. As asserções abaixo continuam valendo.
+        LogAssert.ignoreFailingMessages = true;
+        yield return Load("Level1");
+        // Escondidos fora do celular; o teste os liga para exercitar o caminho do toque.
+        var controls = Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject;
+        Assert.IsFalse(controls.activeSelf);
+        controls.SetActive(true);
+        yield return null;
+        var pointer = new PointerEventData(EventSystem.current);
+
+        // O Player lê Keyboard.current: basta cada botão pressionar a sua tecla nele.
+        foreach (var (name, key) in new[] { ("TouchLeft", Key.LeftArrow), ("TouchRight", Key.RightArrow), ("TouchJump", Key.Space) })
+        {
+            var button = GameObject.Find(name);
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerDownHandler);
+            InputSystem.Update();
+            Assert.IsTrue(Keyboard.current[key].isPressed, name);
+            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
+            InputSystem.Update();
+            Assert.IsFalse(Keyboard.current[key].isPressed, name);
+        }
+
+        Find("TouchPause").onClick.Invoke();
+        Assert.IsTrue(UI.IsPaused);
+    }
+
+    [UnityTest]
     public IEnumerator OnlyOneExtraJump()
     {
         yield return Load("Level2");
@@ -163,7 +310,7 @@ public class GameFlowTests : InputTestFixture
         }
         Assert.AreEqual(0, player.lives);
         Assert.IsTrue(UI.HasEnded);
-        Assert.AreEqual("YOU LOSE", GameObject.Find("EndPhaseText").GetComponent<TMP_Text>().text);
+        Assert.AreEqual("VOCÊ PERDEU", GameObject.Find("EndPhaseText").GetComponent<TMP_Text>().text);
     }
 
     [UnityTest]
@@ -203,7 +350,7 @@ public class GameFlowTests : InputTestFixture
         Teleport(Object.FindAnyObjectByType<Goal>().transform.position);
         yield return new WaitForSecondsRealtime(1.5f);
         Assert.IsTrue(UI.HasEnded);
-        var next = GameObject.Find("NextLevel").GetComponent<Button>();
+        var next = Find(level == "Level1" ? "NextLevel" : "EndMenuButton");
         Assert.IsTrue(next.interactable);
 
         next.onClick.Invoke();
