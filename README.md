@@ -61,6 +61,21 @@ O projeto precisa estar vinculado a um projeto no Unity Cloud (`Project Settings
 - `Assets/Prefabs`: `Player` e `LevelUI` são compartilhados pelas fases. Altere o prefab, não a instância.
 - `Assets/Resources/Music.wav`: música de fundo. Para trocar, substitua o arquivo mantendo o nome.
 
+## Inimigos
+
+Arraste `Assets/Prefabs/Mob.prefab` para a fase e escolha o inimigo no campo **Mob**, na raiz (como nos coletáveis,
+o visual escolhido aparece ao dar Play): `MaskDude`, `NinjaFrog`, `PinkMan`, `Saw`, `RockHead` ou `SpikeHead`.
+Os filhos `Point 1` e `Point 2` definem a patrulha. Um tipo novo precisa de um valor em `MobType` e de um estado com
+o mesmo nome em `Mob.controller`.
+
+## Armadilhas
+
+Arraste `Assets/Prefabs/Trap.prefab` e escolha no campo **Trap**: `Spikes`, `Saw`, `SpikedBall`, `SpikeHead`,
+`Fire` (acende e apaga; os tempos ficam no próprio componente) ou `Trampoline` (lança para cima, sem ferir).
+Posicione no centro do bloco logo acima do chão. São paradas; para patrulhar, use o `Mob`. O visual escolhido aparece
+ao dar Play (no editor aparecem os espinhos). Para o teto ou a parede, gire o objeto (`Trampoline` e `Fire` só
+fazem sentido no chão).
+
 ## Nova fase
 
 1. Duplique uma cena de fase e adicione-a ao Build Settings.
