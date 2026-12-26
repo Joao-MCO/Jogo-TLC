@@ -1,6 +1,8 @@
 # Jogo TLC
 
-Plataforma 2D feito em Unity **6000.6.7f1** (URP 2D). Arte: *Pixel Adventure 1*.
+Plataforma 2D feito em Unity **6000.6.7f1** (URP 2D), com 10 fases. Roda no PC, no navegador (WebGL) e no Android.
+
+Arte: *Pixel Adventure 1*, *Pixel Art Woods Tileset*, *Pixel UI Fantasy Free*, fonte *Thaleah*. Efeitos: *True 8-bit Sound Effect Collection - Lite*.
 
 ## Como rodar
 
@@ -13,20 +15,61 @@ O repositório usa **Git LFS**: rode `git lfs install` antes de clonar.
 |---|---|---|
 | Andar | A/D ou setas | analógico esquerdo ou D-pad |
 | Pulo e pulo duplo | Espaço | botão sul (A / ✕) |
+| Wall jump | Espaço encostado na parede | botão sul encostado na parede |
 | Pausar | Esc | Start |
+
+Andar contra uma parede no ar faz o jogador deslizar devagar.
+
+**Toque (celular):** segure um lado da tela para andar para aquele lado. Um toque curto ou arrastar para cima pula;
+com um dedo andando, um segundo toque pula. O botão `II` pausa. O jogo também pausa sozinho ao perder o foco.
+
+## Pontos, estrelas e modo Difícil
+
+| Estrela | Como ganhar |
+|---|---|
+| 1ª | terminar a fase |
+| 2ª | pegar todas as frutas |
+| 3ª | terminar dentro do tempo-alvo |
+
+Pontos: 1000 por terminar, 100 por fruta, 10 por segundo abaixo do dobro do tempo-alvo e 500 sem levar dano.
+
+O **modo Difícil** (botão na seleção de fases) dá uma vida só, limita o tempo a 1,5 vez o alvo e dobra os pontos.
+Os recordes são guardados por fase e separados por modo. As regras ficam em `Scoring.cs`.
+
+## Contas
+
+Sem conta, o progresso fica no aparelho (visitante). Com usuário e senha (Unity Gaming Services: Authentication e
+Cloud Save), fases liberadas e recordes são sincronizados. Não há recuperação de senha.
+O projeto precisa estar vinculado a um projeto no Unity Cloud (`Project Settings > Services`).
 
 ## Estrutura
 
 - `Assets/Scripts`: código do jogo (assembly `Game`).
-  - `LevelUI`: HUD, pause e tela de fim.
+  - `LevelUI`: HUD, cronômetro, pause e tela de resultado.
+  - `LevelProgress`: fases, progresso e recordes; `CloudAccount` sincroniza.
   - `SceneLoader`: única forma de trocar de cena (restaura o `Time.timeScale`).
   - `LevelTrigger`, `Checkpoint`, `Goal`: início, salvamento e fim da fase.
+  - `TouchArea`: controle por toque.
 - `Assets/Prefabs`: `Player` e `LevelUI` são compartilhados pelas fases. Altere o prefab, não a instância.
+- `Assets/Resources/Music.wav`: música de fundo. Para trocar, substitua o arquivo mantendo o nome.
 
 ## Nova fase
 
 1. Duplique uma cena de fase e adicione-a ao Build Settings.
-2. No objeto com o componente `LevelUI` da fase anterior, aponte `Next Scene Name` para a nova cena.
+2. Acrescente o nome em `LevelProgress.Levels`. **Sem isso a vitória não é salva, e nenhum erro aparece.**
+3. No menu (`Main Menu.unity`, objeto `LevelSelect`), crie o botão, ligue o `OnClick` em `MainMenu.LoadLevel` com o nome
+   da cena e acrescente o botão em `MainMenu.levelButtons`, na mesma ordem.
+4. No objeto `LevelUI` da cena, ajuste `Next Scene Name` e `Par Seconds` (tempo-alvo). Na fase anterior, aponte
+   `Next Scene Name` para a nova.
+5. A câmera precisa do componente `CinemachineImpulseListener` (tremor ao levar dano).
+
+Referências de alcance do jogador: vãos de até 6 unidades e degraus de até 4 com um pulo. Paredes com mais de
+8 unidades só com wall jump.
+
+## WebGL
+
+O build usa Brotli com *Decompression Fallback*, então funciona em qualquer hospedagem de arquivos, sem configurar
+cabeçalhos. Para testar localmente, sirva a pasta do build por HTTP (`python -m http.server`).
 
 ## Testes
 
