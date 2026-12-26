@@ -23,6 +23,13 @@ Andar contra uma parede no ar faz o jogador deslizar devagar.
 **Toque (celular):** segure um lado da tela para andar para aquele lado. Um toque curto ou arrastar para cima pula;
 com um dedo andando, um segundo toque pula. O botão `II` pausa. O jogo também pausa sozinho ao perder o foco.
 
+## Configurações e ajuda
+
+Os botões **Configurações** e **Ajuda** ficam no menu principal e na pausa. As configurações valem para o aparelho:
+volume da música, volume dos efeitos (100%, 50% ou desligado), tremor de câmera e, no celular, jogar por toque
+(segurar e tocar na tela, o padrão) ou pelos botões na tela. O texto da ajuda fica em
+`HelpPanel.cs`; atualize-o quando um controle ou regra mudar.
+
 ## Pontos, estrelas e modo Difícil
 
 | Estrela | Como ganhar |
@@ -50,6 +57,7 @@ O projeto precisa estar vinculado a um projeto no Unity Cloud (`Project Settings
   - `SceneLoader`: única forma de trocar de cena (restaura o `Time.timeScale`).
   - `LevelTrigger`, `Checkpoint`, `Goal`: início, salvamento e fim da fase.
   - `TouchArea`: controle por toque.
+  - `Popup`, `SettingsPanel`, `HelpPanel`: painéis de configurações e ajuda (prefabs de mesmo nome).
 - `Assets/Prefabs`: `Player` e `LevelUI` são compartilhados pelas fases. Altere o prefab, não a instância.
 - `Assets/Resources/Music.wav`: música de fundo. Para trocar, substitua o arquivo mantendo o nome.
 
