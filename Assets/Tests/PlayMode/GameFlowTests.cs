@@ -16,6 +16,9 @@ public class GameFlowTests : InputTestFixture
     private string savedRecords;
     private bool savedHard;
     private float savedMusic;
+    private float savedEffects;
+    private bool savedShake;
+    private bool savedButtons;
 
     public override void Setup()
     {
@@ -30,6 +33,11 @@ public class GameFlowTests : InputTestFixture
         savedHard = GameSettings.Hard;
         GameSettings.Hard = false;
         savedMusic = GameSettings.MusicVolume;
+        savedEffects = GameSettings.EffectsVolume;
+        savedShake = GameSettings.Shake;
+        savedButtons = GameSettings.TouchButtons;
+        // Os testes de toque partem do padrão, seja qual for a escolha salva.
+        GameSettings.TouchButtons = false;
         keyboard = InputSystem.AddDevice<Keyboard>();
     }
 
@@ -44,6 +52,9 @@ public class GameFlowTests : InputTestFixture
         PlayerPrefs.SetString(LevelProgress.RecordsKey, savedRecords);
         GameSettings.Hard = savedHard;
         GameSettings.MusicVolume = savedMusic;
+        GameSettings.EffectsVolume = savedEffects;
+        GameSettings.Shake = savedShake;
+        GameSettings.TouchButtons = savedButtons;
         PlayerPrefs.SetString(LevelProgress.OwnerPref, savedOwner);
         base.TearDown();
     }
@@ -606,17 +617,93 @@ public class GameFlowTests : InputTestFixture
     }
 
     [UnityTest]
-    public IEnumerator MusicPlaysAndVolumeCycles()
+    public IEnumerator SettingsChangeMusicAndEffectsSeparately()
     {
+        GameSettings.MusicVolume = 1f;
+        GameSettings.EffectsVolume = 1f;
         yield return Load(SceneLoader.MainMenuScene);
         var music = GameObject.Find("Music").GetComponent<AudioSource>();
         Assert.IsNotNull(music.clip);
         Assert.IsTrue(music.loop);
-        GameSettings.MusicVolume = 1f;
-        var button = Find("MusicButton");
-        button.onClick.Invoke();
-        Assert.AreEqual(0.5f, GameSettings.MusicVolume);
-        button.onClick.Invoke();
+        Assert.IsTrue(music.ignoreListenerVolume, "o volume dos efeitos não pode mexer na música");
+        float full = music.volume;
+
+        Find("SettingsButton").onClick.Invoke();
+        Assert.IsNull(GameObject.Find("Start"), "o menu não pode ficar navegável atrás do painel");
+        Find("EffectsButton").onClick.Invoke();
+        Assert.AreEqual(0.5f, AudioListener.volume);
+        Assert.AreEqual(full, music.volume);
+        Find("MusicButton").onClick.Invoke();
+        Find("MusicButton").onClick.Invoke();
         Assert.AreEqual(0f, music.volume);
+        Assert.AreEqual(0.5f, AudioListener.volume);
+        Find("ShakeButton").onClick.Invoke();
+        Assert.IsFalse(GameSettings.Shake);
+
+        Find("SettingsBack").onClick.Invoke();
+        Assert.IsNotNull(GameObject.Find("Start"));
+        Assert.IsNull(GameObject.Find("SettingsBack"));
+    }
+
+    [UnityTest]
+    public IEnumerator TouchControlsCanUseOnScreenButtons()
+    {
+        yield return Load("Level1");
+        // O TouchOnly esconde os controles fora do celular.
+        var controls = Object.FindAnyObjectByType<TouchScheme>(FindObjectsInactive.Include);
+        controls.gameObject.SetActive(true);
+        var area = controls.transform.Find("TouchArea").gameObject;
+        var buttons = controls.transform.Find("TouchButtons").gameObject;
+        Assert.IsTrue(area.activeSelf);
+        Assert.IsFalse(buttons.activeSelf);
+
+        // Trocar pelas configurações da pausa vale sem recarregar a fase.
+        UI.SetPaused(true);
+        Find("SettingsButton").onClick.Invoke();
+        Find("ControlsButton").onClick.Invoke();
+        Assert.IsTrue(GameSettings.TouchButtons);
+        Assert.IsFalse(area.activeSelf);
+        Assert.IsTrue(buttons.activeSelf);
+        Assert.AreEqual(3, buttons.GetComponentsInChildren<UnityEngine.InputSystem.OnScreen.OnScreenButton>(true).Length);
+        StringAssert.Contains("botão de pulo", HelpPanel.Text(true, true));
+
+        Find("ControlsButton").onClick.Invoke();
+        Assert.IsTrue(area.activeSelf);
+        Assert.IsFalse(buttons.activeSelf);
+    }
+
+    [UnityTest]
+    public IEnumerator HelpOpensFromTheMenuAndEscapeClosesIt()
+    {
+        yield return Load(SceneLoader.MainMenuScene);
+        Find("HelpButton").onClick.Invoke();
+        StringAssert.Contains("Espaço", GameObject.Find("Body").GetComponent<TMP_Text>().text);
+        yield return Tap(keyboard.escapeKey);
+        Assert.IsNull(Popup.Current);
+        Assert.IsNotNull(GameObject.Find("Start"));
+        StringAssert.Contains("segure um lado", HelpPanel.Text(true));
+    }
+
+    [UnityTest]
+    public IEnumerator EscapeClosesThePanelBeforeUnpausing([Values("SettingsButton", "HelpButton")] string button)
+    {
+        yield return Load("Level2");
+        UI.SetPaused(true);
+        Find(button).onClick.Invoke();
+        Assert.IsNotNull(Popup.Current);
+        Assert.IsNull(GameObject.Find("ResumeButton"));
+
+        yield return Tap(keyboard.escapeKey);
+        Assert.IsNull(Popup.Current);
+        Assert.IsTrue(UI.IsPaused);
+        Assert.AreEqual(0f, Time.timeScale);
+        Assert.IsNotNull(GameObject.Find("ResumeButton"));
+
+        // Continuar o jogo por fora também fecha o painel.
+        Find(button).onClick.Invoke();
+        UI.Resume();
+        Assert.IsNull(Popup.Current);
+        UI.SetPaused(true);
+        Assert.IsNotNull(GameObject.Find("ResumeButton"));
     }
 }
