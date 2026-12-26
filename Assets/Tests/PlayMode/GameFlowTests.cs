@@ -268,6 +268,15 @@ public class GameFlowTests : InputTestFixture
                     Assert.Contains(hazard, Physics2D.OverlapBoxAll(tiles.GetCellCenterWorld(cell), Vector2.one * 0.9f, 0f),
                         "perigo sem colisão em " + cell);
         }
+        // A parede do começo existe, mas não aparece nem serve de apoio para wall jump.
+        var wall = GameObject.Find("Invisible Wall");
+        Assert.IsFalse(wall.GetComponent<UnityEngine.Tilemaps.TilemapRenderer>().enabled);
+        Assert.AreNotEqual(LayerMask.NameToLayer("Ground"), wall.layer);
+        Assert.IsTrue(System.Array.Exists(Physics2D.RaycastAll(ThePlayer.transform.position, Vector2.left, 6f),
+            hit => hit.collider.gameObject == wall), "dá para sair da fase pela esquerda");
+        // A zona de queda também não aparece.
+        foreach (var renderer in Object.FindObjectsByType<UnityEngine.Tilemaps.TilemapRenderer>())
+            if (renderer.CompareTag("Die")) Assert.IsFalse(renderer.enabled, "zona de queda visível");
         var camera = GameObject.Find("CinemachineCamera").transform.position;
         Assert.Less(Vector2.Distance(camera, ThePlayer.transform.position), 3f, "câmera não segue o jogador");
     }
@@ -629,6 +638,129 @@ public class GameFlowTests : InputTestFixture
         Assert.AreEqual(3, ThePlayer.lives);
     }
 #endif
+
+    // Prova de que nada colocado nas fases fecha o caminho: cada perigo parado dá para passar pulando.
+    // Fire fica aceso e os mobs ficam parados, um de cada vez, num trecho da patrulha com altura para pular: andando,
+    // eles passam por lá. Sem nenhum trecho assim, o teste falha.
+    [UnityTest]
+    public IEnumerator EveryHazardCanBeJumped([Values(1, 2, 3, 4, 5, 6, 7, 8, 9, 10)] int level)
+    {
+        yield return Load("Level" + level);
+        var traps = Object.FindObjectsByType<Trap>();
+        var enemies = Object.FindObjectsByType<Enemy>();
+        foreach (var trap in traps)
+        {
+            trap.offSeconds = trap.warnSeconds = 0f;
+            trap.onSeconds = 999f;
+        }
+        // O Fire já começou apagado: reinicia o ciclo com os tempos acima.
+        foreach (var trap in traps)
+            if (trap.trap == TrapType.Fire)
+            {
+                trap.StopAllCoroutines();
+                trap.GetComponent<BoxCollider2D>().enabled = true;
+            }
+        yield return new WaitForSeconds(0.2f);
+
+        var hazards = new System.Collections.Generic.List<GameObject>();
+        foreach (var trap in traps)
+        {
+            float bottom = trap.GetComponent<BoxCollider2D>().bounds.min.y;
+            float floor = Physics2D.Raycast(new Vector2(trap.transform.position.x, bottom + 0.3f), Vector2.down, 2f,
+                LayerMask.GetMask("Ground")).point.y;
+            Assert.AreEqual(floor, bottom, 0.03f, trap.trap + " fora do chão em " + trap.transform.position);
+            if (trap.trap != TrapType.Trampoline) hazards.Add(trap.gameObject);
+        }
+        foreach (var enemy in enemies)
+        {
+            var points = enemy.points;
+            float min = Mathf.Min(points[0].position.x, points[1].position.x);
+            float max = Mathf.Max(points[0].position.x, points[1].position.x);
+            enemy.speed = 0f;
+            var body = enemy.GetComponent<Rigidbody2D>();
+            float middleX = (min + max) * 0.5f;
+            float feet = enemy.GetComponent<Collider2D>().bounds.min.y;
+            float spot = float.NaN;
+            // Do meio para as pontas, procura onde nada impede o pulo.
+            for (float away = 0f; away <= (max - min) * 0.5f && float.IsNaN(spot); away += 1f)
+                foreach (float x in new[] { middleX - away, middleX + away })
+                    if (float.IsNaN(spot) && Physics2D.OverlapBox(new Vector2(x - 1f, feet + 2.5f), new Vector2(5f, 4.4f), 0f,
+                            LayerMask.GetMask("Ground")) == null)
+                        spot = x;
+            Assert.IsFalse(float.IsNaN(spot), "sem altura para pular o mob em toda a patrulha " + min + ".." + max);
+            var middle = new Vector2(spot, body.position.y);
+            body.position = middle;
+            enemy.transform.position = middle;
+            foreach (var point in points) point.position = new Vector3(middle.x, point.position.y);
+            hazards.Add(enemy.gameObject);
+        }
+
+        Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject.SetActive(true);
+        yield return null;
+        var area = GameObject.Find("TouchArea");
+        var right = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(Screen.width * 0.8f, 100f) };
+        var tap = new PointerEventData(EventSystem.current) { pointerId = 2, position = new Vector2(Screen.width * 0.2f, 100f) };
+        var rb = ThePlayer.GetComponent<Rigidbody2D>();
+        foreach (var hazard in hazards) hazard.SetActive(false);
+        // Da esquerda para a direita: o perigo perto do troféu fica por último, e a vitória não atrapalha os outros.
+        hazards.Sort((a, b) => a.transform.position.x.CompareTo(b.transform.position.x));
+
+        foreach (var hazard in hazards)
+        {
+            hazard.SetActive(true);
+            yield return new WaitForFixedUpdate();
+            var box = hazard.GetComponent<Collider2D>().bounds;
+            float floor = Physics2D.Raycast(new Vector2(box.center.x, box.min.y + 0.3f), Vector2.down, 2f,
+                LayerMask.GetMask("Ground")).point.y;
+            Teleport(new Vector2(box.min.x - 3f, floor + 0.8f));
+            // Em tempo real: se a partida acabar, o timeScale zera e o teste ficaria preso.
+            yield return new WaitForSecondsRealtime(0.3f);
+            Assert.IsFalse(UI.HasEnded, "a partida acabou antes de " + hazard.name + " x " + box.center.x + ", jogador em " + rb.position);
+            ThePlayer.lives = 3;
+            int damage = ThePlayer.DamageTaken;
+            ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+            bool jumped = false, again = false;
+            float end = Time.time + 3f;
+            while (Time.time < end && !UI.HasEnded && rb.position.x < box.max.x + 1f)
+            {
+                // Pula perto do perigo e usa o pulo duplo no alto.
+                if (!jumped && box.min.x - rb.position.x < 1.8f)
+                {
+                    ExecuteEvents.Execute(area, tap, ExecuteEvents.pointerDownHandler);
+                    ExecuteEvents.Execute(area, tap, ExecuteEvents.pointerUpHandler);
+                    jumped = true;
+                }
+                else if (jumped && !again && rb.linearVelocityY < 1f)
+                {
+                    ExecuteEvents.Execute(area, tap, ExecuteEvents.pointerDownHandler);
+                    ExecuteEvents.Execute(area, tap, ExecuteEvents.pointerUpHandler);
+                    again = true;
+                }
+                yield return null;
+            }
+            ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+            Assert.AreEqual(damage, ThePlayer.DamageTaken, "tomou dano em " + hazard.name + " x " + box.center.x);
+            Assert.GreaterOrEqual(rb.position.x, box.max.x + 1f, "não passou de " + hazard.name + " x " + box.center.x);
+            hazard.SetActive(false);
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator InvisibleWallDoesNotHoldThePlayer()
+    {
+        yield return Load("Level1");
+        var body = ThePlayer.GetComponent<Rigidbody2D>();
+        Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject.SetActive(true);
+        yield return null;
+        var area = GameObject.Find("TouchArea");
+        var left = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(Screen.width * 0.2f, 100f) };
+        Teleport(new Vector2(-7f, 1f));
+        ExecuteEvents.Execute(area, left, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(1.5f);
+        Assert.Less(body.position.x, -7f, "não encostou na parede");
+        Assert.Less(body.position.y, -0.8f, "ficou grudado na parede invisível");
+        ExecuteEvents.Execute(area, left, ExecuteEvents.pointerUpHandler);
+    }
 
     [UnityTest]
     public IEnumerator WallSlidesAndJumpsAway()
