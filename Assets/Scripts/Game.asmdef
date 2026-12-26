@@ -2,6 +2,7 @@
     "name": "Game",
     "references": [
         "Unity.InputSystem",
+        "Unity.Cinemachine",
         "Unity.TextMeshPro",
         "UnityEngine.UI",
         "Unity.Services.Core",

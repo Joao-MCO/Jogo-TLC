@@ -3341,6 +3341,7 @@ GameObject:
   - component: {fileID: 1152902798}
   - component: {fileID: 1152902797}
   - component: {fileID: 1152902796}
+  - component: {fileID: 1152902799}
   m_Layer: 0
   m_Name: CinemachineCamera
   m_TagString: Untagged
@@ -3425,6 +3426,30 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1152902799
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1152902795}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b2d199b96b516448144ab30fb26aed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseListener
+  ApplyAfter: 2
+  ChannelMask: 1
+  Gain: 1
+  Use2DDistance: 0
+  UseCameraSpace: 1
+  SignalCombinationMode: 0
+  ReactionSettings:
+    m_SecondaryNoise: {fileID: 0}
+    AmplitudeGain: 1
+    FrequencyGain: 1
+    Duration: 1
+    m_NoiseOffsets: {x: 0, y: 0, z: 0}
 --- !u!1 &1253688291
 GameObject:
   m_ObjectHideFlags: 0
@@ -5726,6 +5751,10 @@ PrefabInstance:
     - target: {fileID: 8847651348316770930, guid: d8dbe26eb7b00c34886136c07ced806b, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 9086873834645076515, guid: d8dbe26eb7b00c34886136c07ced806b, type: 3}
+      propertyPath: nextSceneName
+      value: Level3
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

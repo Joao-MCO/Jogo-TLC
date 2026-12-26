@@ -1,34 +1,29 @@
 using UnityEngine;
 
+/// <summary>Inimigo que patrulha entre pontos. Corpo cinemático: não é empurrado nem tomba.</summary>
+[RequireComponent(typeof(Rigidbody2D), typeof(SpriteRenderer))]
 public class Enemy : MonoBehaviour
 {
     public float speed = 2f;
     public Transform[] points;
 
-    private int i;
+    private Rigidbody2D rb;
     private SpriteRenderer spriteRenderer;
-    void Start()
+    private int i;
+
+    private void Awake()
     {
+        rb = GetComponent<Rigidbody2D>();
         spriteRenderer = GetComponent<SpriteRenderer>();
     }
 
-    // Update is called once per frame
-    void Update()
+    private void FixedUpdate()
     {
-        if(Vector2.Distance(transform.position, points[i].position) < 0.25f)
-        {
-            i++;
-            if(i == points.Length)
-            {
-                i = 0;
-            }
-        }
-        else
-        {
-            transform.position = Vector2.MoveTowards(transform.position, points[i].position, speed * Time.deltaTime);
-        }
-
-        spriteRenderer.flipX = !((transform.position.x - points[i].position.x) < 0f);
-        
+        Vector2 target = points[i].position;
+        Vector2 next = Vector2.MoveTowards(rb.position, target, speed * Time.fixedDeltaTime);
+        rb.MovePosition(next);
+        // O sprite olha para a esquerda; espelha quando anda para a direita.
+        if (Mathf.Abs(target.x - rb.position.x) > 0.01f) spriteRenderer.flipX = target.x > rb.position.x;
+        if (Vector2.Distance(next, target) < 0.05f) i = (i + 1) % points.Length;
     }
 }

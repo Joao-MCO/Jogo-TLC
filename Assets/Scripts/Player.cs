@@ -1,4 +1,5 @@
 using System.Collections;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
@@ -20,9 +21,13 @@ public class Player : MonoBehaviour
     public int extraJumpsValue = 1;
     public AudioClip jumpClip;
     public AudioClip hurtClip;
+    public float wallSlideSpeed = 2f;
+    [Tooltip("Tempo sem controle lateral depois do wall jump, para o impulso afastar da parede.")]
+    public float wallJumpLockSeconds = 0.18f;
 
     public int Collectables { get; private set; }
     public Vector2 SpawnPosition { get; private set; }
+    public int DamageTaken { get; private set; }
 
     private int extraJumps;
     private Rigidbody2D rb;
@@ -36,6 +41,10 @@ public class Player : MonoBehaviour
     private bool isRespawning;
     private bool isFinished;
     private float invincibleUntil;
+    private Collider2D body;
+    private CinemachineImpulseSource impulse;
+    private float wallJumpUntil;
+    private int wallSide;
 
     private void Awake()
     {
@@ -43,18 +52,24 @@ public class Player : MonoBehaviour
         animator = GetComponent<Animator>();
         spriteRenderer = GetComponent<SpriteRenderer>();
         audioSource = GetComponent<AudioSource>();
+        body = GetComponent<Collider2D>();
+        impulse = GetComponent<CinemachineImpulseSource>();
+        // Parado sobre um perigo, o corpo dormiria e OnCollisionStay2D deixaria de ser chamado.
+        rb.sleepMode = RigidbodySleepMode2D.NeverSleep;
         SpawnPosition = transform.position;
     }
 
     private void Start()
     {
         ui = FindAnyObjectByType<LevelUI>();
+        if (GameSettings.Hard) lives = 1;
         ui.SetLives(lives);
-        ui.SetCollectables(Collectables);
     }
 
     private void Update()
     {
+        // Consumido sempre, para um toque feito na pausa não virar pulo depois.
+        bool touchJump = TouchArea.ConsumeJump();
         // Update continua rodando com timeScale 0.
         if (Time.timeScale == 0f || isRespawning) return;
 
@@ -64,11 +79,15 @@ public class Player : MonoBehaviour
             isDoubleJumping = false;
         }
 
-        if (!JumpPressed()) return;
+        if (!touchJump && !JumpPressed()) return;
 
         if (isGrounded)
         {
             Jump(jumpForce);
+        }
+        else if (wallSide != 0)
+        {
+            WallJump();
         }
         else if (extraJumps > 0)
         {
@@ -86,8 +105,13 @@ public class Player : MonoBehaviour
         isGrounded = ground != null;
         platform = isGrounded ? ground.GetComponentInParent<MovingPlatform>() : null;
 
+        wallSide = isGrounded ? 0 : TouchingWall(-1) ? -1 : TouchingWall(1) ? 1 : 0;
+
         float moveInput = ReadMoveInput();
-        Vector2 velocity = new Vector2(moveInput * movementSpeed, rb.linearVelocityY);
+        bool locked = Time.time < wallJumpUntil;
+        Vector2 velocity = new Vector2(locked ? rb.linearVelocityX : moveInput * movementSpeed, rb.linearVelocityY);
+        // Empurrando contra a parede, a queda fica lenta.
+        if (wallSide != 0 && moveInput == wallSide) velocity.y = Mathf.Max(velocity.y, -wallSlideSpeed);
         if (platform != null)
         {
             velocity.x += platform.Velocity.x;
@@ -96,7 +120,7 @@ public class Player : MonoBehaviour
         }
         rb.linearVelocity = velocity;
 
-        SetAnimation(moveInput);
+        SetAnimation(locked ? Mathf.Sign(velocity.x) : moveInput);
     }
 
     public void Collect()
@@ -116,7 +140,12 @@ public class Player : MonoBehaviour
         isFinished = true;
     }
 
-    private void OnCollisionEnter2D(Collision2D collision)
+    private void OnCollisionEnter2D(Collision2D collision) => CheckHazard(collision);
+
+    // Quem continua encostado volta a tomar dano quando a invencibilidade acaba.
+    private void OnCollisionStay2D(Collision2D collision) => CheckHazard(collision);
+
+    private void CheckHazard(Collision2D collision)
     {
         if (isFinished || isRespawning) return;
 
@@ -125,6 +154,8 @@ public class Player : MonoBehaviour
         if (!fell && !hurt) return;
 
         lives--;
+        DamageTaken++;
+        if (impulse != null) impulse.GenerateImpulse();
         invincibleUntil = Time.time + invincibleSeconds;
         ui.SetLives(lives);
         if (hurt) audioSource.PlayOneShot(hurtClip);
@@ -151,6 +182,23 @@ public class Player : MonoBehaviour
         audioSource.PlayOneShot(jumpClip);
     }
 
+    private bool TouchingWall(int side)
+    {
+        Bounds bounds = body.bounds;
+        var center = new Vector2(bounds.center.x + side * (bounds.extents.x + 0.05f), bounds.center.y);
+        return Physics2D.OverlapBox(center, new Vector2(0.08f, bounds.size.y * 0.6f), 0f, groundLayer) != null;
+    }
+
+    private void WallJump()
+    {
+        wallJumpUntil = Time.time + wallJumpLockSeconds;
+        extraJumps = extraJumpsValue;
+        isDoubleJumping = false;
+        rb.linearVelocity = new Vector2(-wallSide * movementSpeed, jumpForce);
+        wallSide = 0;
+        audioSource.PlayOneShot(jumpClip);
+    }
+
     private bool JumpPressed()
     {
         Keyboard keyboard = Keyboard.current;
@@ -161,7 +209,7 @@ public class Player : MonoBehaviour
 
     private float ReadMoveInput()
     {
-        float move = 0f;
+        float move = TouchArea.Move;
 
         Keyboard keyboard = Keyboard.current;
         if (keyboard != null)
@@ -190,6 +238,7 @@ public class Player : MonoBehaviour
         }
 
         if (isGrounded) animator.Play(moveInput == 0f ? "Idle" : "Walk");
+        else if (wallSide != 0 && rb.linearVelocityY <= 0f) animator.Play("Wall Jump");
         else if (rb.linearVelocityY > 0f) animator.Play(isDoubleJumping ? "Double Jump" : "Jump");
         else animator.Play("Fall");
     }

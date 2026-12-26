@@ -8,6 +8,8 @@ public class Goal : LevelTrigger
     protected override void OnTriggered(Player player)
     {
         player.Finish();
+        // O tempo vale o toque na chegada, não a tela que abre depois.
+        FindAnyObjectByType<LevelUI>().StopClock();
         StartCoroutine(ShowVictory());
     }
 

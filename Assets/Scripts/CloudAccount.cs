@@ -12,6 +12,7 @@ public static class CloudAccount
 {
     private const string NamePref = "AccountName";
     private const string CloudKey = "CompletedLevels";
+    private const string RecordsCloudKey = "Records";
 
     /// <summary>Nome da conta lembrada neste aparelho; vazio para visitante.</summary>
     public static string Name => LevelProgress.Owner.Length == 0 ? "" : PlayerPrefs.GetString(NamePref, "");
@@ -25,8 +26,8 @@ public static class CloudAccount
     [RuntimeInitializeOnLoadMethod]
     private static void Init()
     {
-        LevelProgress.Advanced -= Upload;
-        LevelProgress.Advanced += Upload;
+        LevelProgress.Changed -= Upload;
+        LevelProgress.Changed += Upload;
     }
 
     private static async void Upload() => await Sync();
@@ -68,21 +69,27 @@ public static class CloudAccount
         await Sync();
     }
 
-    /// <summary>Iguala local e nuvem pelo maior valor. Falhas ficam para a próxima vez.</summary>
+    /// <summary>Iguala local e nuvem pelo melhor valor. Falhas ficam para a próxima vez.</summary>
     public static async Task Sync()
     {
         string owner = LevelProgress.Owner;
         if (owner.Length == 0 || !Online) return;
         try
         {
-            var data = await CloudSaveService.Instance.Data.Player.LoadAsync(new HashSet<string> { CloudKey });
+            var data = await CloudSaveService.Instance.Data.Player.LoadAsync(
+                new HashSet<string> { CloudKey, RecordsCloudKey });
             // A conta pode ter mudado enquanto a resposta não chegava.
             if (LevelProgress.Owner != owner) return;
             int cloud = data.TryGetValue(CloudKey, out var item) ? item.Value.GetAs<int>() : 0;
+            string records = data.TryGetValue(RecordsCloudKey, out var saved) ? saved.Value.GetAs<string>() : "";
             LevelProgress.Raise(cloud);
-            if (LevelProgress.Completed > cloud)
-                await CloudSaveService.Instance.Data.Player.SaveAsync(
-                    new Dictionary<string, object> { { CloudKey, LevelProgress.Completed } });
+            LevelProgress.MergeRecords(records);
+            if (LevelProgress.Completed > cloud || LevelProgress.RecordsJson != records)
+                await CloudSaveService.Instance.Data.Player.SaveAsync(new Dictionary<string, object>
+                {
+                    { CloudKey, LevelProgress.Completed },
+                    { RecordsCloudKey, LevelProgress.RecordsJson },
+                });
         }
         catch (Exception e)
         {

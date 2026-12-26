@@ -14,6 +14,7 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private GameObject quitButton;
     [Tooltip("Na mesma ordem de LevelProgress.Levels.")]
     [SerializeField] private Button[] levelButtons;
+    [SerializeField] private TMP_Text modeLabel;
 
     private void Awake()
     {
@@ -47,11 +48,27 @@ public class MainMenu : MonoBehaviour
         {
             bool unlocked = LevelProgress.IsUnlocked(i);
             levelButtons[i].interactable = unlocked;
-            levelButtons[i].GetComponentInChildren<TMP_Text>().text =
-                unlocked ? "FASE " + (i + 1) : "FASE " + (i + 1) + " - BLOQUEADA";
+            levelButtons[i].GetComponentInChildren<TMP_Text>().text = Label(i, unlocked);
             if (unlocked) latest = levelButtons[i];
         }
+        modeLabel.text = GameSettings.Hard ? "MODO: DIFÍCIL" : "MODO: NORMAL";
         Select(latest.gameObject);
+    }
+
+    public void ToggleHard()
+    {
+        GameSettings.Hard = !GameSettings.Hard;
+        GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        StartGame();
+        Select(selected);
+    }
+
+    private static string Label(int index, bool unlocked)
+    {
+        string title = "FASE " + (index + 1);
+        if (!unlocked) return title + "\n<size=60%>BLOQUEADA</size>";
+        LevelRecord record = LevelProgress.Record(LevelProgress.Levels[index], GameSettings.Hard);
+        return title + "\n" + Scoring.StarText(record?.stars ?? 0);
     }
 
     public void OpenAccount()
