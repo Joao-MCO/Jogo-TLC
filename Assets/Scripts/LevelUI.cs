@@ -47,7 +47,12 @@ public class LevelUI : MonoBehaviour
         bool pressed = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
             || (gamepad != null && gamepad.startButton.wasPressedThisFrame);
 
-        if (pressed && !HasEnded) SetPaused(!IsPaused);
+        // Com um painel aberto, Esc ou o botão leste só fecham o painel; o jogo segue pausado.
+        if (Popup.Current != null)
+        {
+            if (pressed || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame)) Popup.Current.Close();
+        }
+        else if (pressed && !HasEnded) SetPaused(!IsPaused);
     }
 
     public void SetLives(int lives)
@@ -86,6 +91,7 @@ public class LevelUI : MonoBehaviour
 
     public void SetPaused(bool paused)
     {
+        if (!paused && Popup.Current != null) Popup.Current.Close();
         pausePanel.SetActive(paused);
         Time.timeScale = paused ? 0f : 1f;
         Select(paused ? resumeButton : null);
@@ -153,6 +159,7 @@ public class LevelUI : MonoBehaviour
 
     private void ShowEnding(string message, bool won)
     {
+        if (Popup.Current != null) Popup.Current.Close();
         pausePanel.SetActive(false);
         endingText.text = message;
         // A última fase não tem próxima: resta o botão de menu do painel.

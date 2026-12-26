@@ -155,7 +155,7 @@ public class Player : MonoBehaviour
 
         lives--;
         DamageTaken++;
-        if (impulse != null) impulse.GenerateImpulse();
+        if (impulse != null && GameSettings.Shake) impulse.GenerateImpulse();
         invincibleUntil = Time.time + invincibleSeconds;
         ui.SetLives(lives);
         if (hurt) audioSource.PlayOneShot(hurtClip);

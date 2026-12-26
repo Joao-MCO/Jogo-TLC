@@ -12,6 +12,7 @@ public class MainMenu : MonoBehaviour
     [SerializeField] private GameObject accountPanel;
     [SerializeField] private GameObject accountButton;
     [SerializeField] private GameObject quitButton;
+    [SerializeField] private RectTransform helpButton;
     [Tooltip("Na mesma ordem de LevelProgress.Levels.")]
     [SerializeField] private Button[] levelButtons;
     [SerializeField] private TMP_Text modeLabel;
@@ -21,6 +22,8 @@ public class MainMenu : MonoBehaviour
         // No navegador não há o que encerrar.
         if (Application.platform != RuntimePlatform.WebGLPlayer) return;
         quitButton.SetActive(false);
+        // Sem o SAIR ao lado, o AJUDA fica no meio.
+        helpButton.anchoredPosition = new Vector2(0f, helpButton.anchoredPosition.y);
         mainButtons = mainButtons.Where(button => button != quitButton).ToArray();
     }
 
@@ -33,11 +36,13 @@ public class MainMenu : MonoBehaviour
 
     private void Update()
     {
-        if (!levelSelect.activeSelf && !accountPanel.activeSelf) return;
         Keyboard keyboard = Keyboard.current;
         Gamepad gamepad = Gamepad.current;
-        if ((keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-            || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame)) Back();
+        bool back = (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            || (gamepad != null && gamepad.buttonEast.wasPressedThisFrame);
+        if (!back) return;
+        if (Popup.Current != null) Popup.Current.Close();
+        else if (levelSelect.activeSelf || accountPanel.activeSelf) Back();
     }
 
     public void StartGame()

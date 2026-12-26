@@ -19,6 +19,7 @@ public static class Music
         source = host.AddComponent<AudioSource>();
         source.clip = clip;
         source.loop = true;
+        source.ignoreListenerVolume = true;
         ApplyVolume();
         source.Play();
     }
