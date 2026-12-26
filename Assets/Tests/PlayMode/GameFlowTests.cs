@@ -528,6 +528,109 @@ public class GameFlowTests : InputTestFixture
     }
 
     [UnityTest]
+    public IEnumerator EveryMobAnimatesFacesForwardAndHurts([Values] MobType type)
+    {
+        yield return Load("Level2");
+        var original = Object.FindAnyObjectByType<Mob>();
+        // O tipo é lido ao nascer: escolhe no original e cria uma cópia.
+        original.mob = type;
+        var copy = Object.Instantiate(original.gameObject);
+        original.gameObject.SetActive(false);
+        var enemy = copy.GetComponentInChildren<Enemy>();
+        var sprite = enemy.GetComponent<SpriteRenderer>();
+        var animator = enemy.GetComponent<Animator>();
+        yield return new WaitForSeconds(0.2f);
+        Assert.IsTrue(animator.HasState(0, Animator.StringToHash(type.ToString())), "sem estado no Animator");
+        Assert.IsTrue(animator.GetCurrentAnimatorStateInfo(0).IsName(type.ToString()));
+
+        foreach (float side in new[] { -5f, 5f })
+        {
+            float target = enemy.transform.position.x + side;
+            foreach (var point in enemy.points)
+                point.position = new Vector3(target, point.position.y);
+            yield return new WaitForSeconds(0.2f);
+            Assert.AreEqual(side < 0f, sprite.flipX, "olhando para trás");
+        }
+
+        ThePlayer.lives = 3;
+        Teleport(enemy.transform.position);
+        yield return new WaitForSeconds(0.2f);
+        Assert.Less(ThePlayer.lives, 3, "não causou dano");
+    }
+
+#if UNITY_EDITOR
+    // Nenhuma fase tem armadilha ainda: o teste cria a partir do prefab, sobre o chão do início.
+    private IEnumerator PlaceTrap(TrapType type, System.Action<Trap> created)
+    {
+        yield return Load("Level2");
+        foreach (var enemy in Object.FindObjectsByType<Enemy>()) enemy.gameObject.SetActive(false);
+        var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Trap.prefab");
+        var start = ThePlayer.transform.position;
+        float floor = Physics2D.Raycast(start + Vector3.right * 3f, Vector2.down, 10f, LayerMask.GetMask("Ground")).point.y;
+        // A raiz fica no centro de um bloco: é assim que se posiciona na cena.
+        var trap = Object.Instantiate(prefab, new Vector3(start.x + 3f, floor + 0.5f), Quaternion.identity).GetComponent<Trap>();
+        trap.trap = type;
+        created(trap);
+        yield return new WaitForSeconds(0.2f);
+        Assert.IsTrue(trap.GetComponent<Animator>().HasState(0, Animator.StringToHash(type.ToString())), "sem estado no Animator");
+        var box = trap.GetComponent<BoxCollider2D>();
+        if (box.enabled) Assert.AreEqual(floor, box.bounds.min.y, 0.03f, "base fora do chão");
+    }
+
+    private IEnumerator DropOn(Trap trap)
+    {
+        Teleport((Vector2)trap.transform.position + Vector2.up * 2f);
+        yield return new WaitForSeconds(0.8f);
+    }
+
+    [UnityTest]
+    public IEnumerator TrapHurtsOnContact(
+        [Values(TrapType.Spikes, TrapType.Saw, TrapType.SpikedBall, TrapType.SpikeHead)] TrapType type)
+    {
+        Trap trap = null;
+        yield return PlaceTrap(type, created => trap = created);
+        ThePlayer.lives = 3;
+        yield return DropOn(trap);
+        Assert.Less(ThePlayer.lives, 3);
+    }
+
+    [UnityTest]
+    public IEnumerator FireOnlyHurtsWhileLit([Values] bool lit)
+    {
+        Trap trap = null;
+        yield return PlaceTrap(TrapType.Fire, created =>
+        {
+            trap = created;
+            trap.offSeconds = lit ? 0f : 100f;
+            trap.warnSeconds = 0f;
+            trap.onSeconds = 100f;
+        });
+        ThePlayer.lives = 3;
+        yield return DropOn(trap);
+        if (lit) Assert.Less(ThePlayer.lives, 3);
+        else Assert.AreEqual(3, ThePlayer.lives);
+    }
+
+    [UnityTest]
+    public IEnumerator TrampolineLaunchesWithoutHurting()
+    {
+        Trap trap = null;
+        yield return PlaceTrap(TrapType.Trampoline, created => trap = created);
+        var body = ThePlayer.GetComponent<Rigidbody2D>();
+        ThePlayer.lives = 3;
+        Teleport((Vector2)trap.transform.position + Vector2.up * 2f);
+        float fastest = 0f;
+        for (float end = Time.time + 1f; Time.time < end;)
+        {
+            fastest = Mathf.Max(fastest, body.linearVelocityY);
+            yield return new WaitForFixedUpdate();
+        }
+        Assert.Greater(fastest, ThePlayer.jumpForce * 1.2f);
+        Assert.AreEqual(3, ThePlayer.lives);
+    }
+#endif
+
+    [UnityTest]
     public IEnumerator WallSlidesAndJumpsAway()
     {
         yield return Load("Level2");
