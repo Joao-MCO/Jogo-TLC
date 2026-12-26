@@ -13,6 +13,9 @@ public class GameFlowTests : InputTestFixture
     private Keyboard keyboard;
     private string savedOwner;
     private int savedProgress;
+    private string savedRecords;
+    private bool savedHard;
+    private float savedMusic;
 
     public override void Setup()
     {
@@ -22,6 +25,11 @@ public class GameFlowTests : InputTestFixture
         PlayerPrefs.SetString(LevelProgress.OwnerPref, "");
         savedProgress = PlayerPrefs.GetInt(LevelProgress.Key, 0);
         PlayerPrefs.DeleteKey(LevelProgress.Key);
+        savedRecords = LevelProgress.RecordsJson;
+        PlayerPrefs.DeleteKey(LevelProgress.RecordsKey);
+        savedHard = GameSettings.Hard;
+        GameSettings.Hard = false;
+        savedMusic = GameSettings.MusicVolume;
         keyboard = InputSystem.AddDevice<Keyboard>();
     }
 
@@ -33,6 +41,9 @@ public class GameFlowTests : InputTestFixture
         if (touch != null) touch.gameObject.SetActive(false);
         PlayerPrefs.SetString(LevelProgress.OwnerPref, "");
         PlayerPrefs.SetInt(LevelProgress.Key, savedProgress);
+        PlayerPrefs.SetString(LevelProgress.RecordsKey, savedRecords);
+        GameSettings.Hard = savedHard;
+        GameSettings.MusicVolume = savedMusic;
         PlayerPrefs.SetString(LevelProgress.OwnerPref, savedOwner);
         base.TearDown();
     }
@@ -193,7 +204,7 @@ public class GameFlowTests : InputTestFixture
     [UnityTest]
     public IEnumerator DefeatOnLastLevelStillAllowsMenu()
     {
-        yield return Load("Level2");
+        yield return Load("Level10");
         UI.ShowDefeat();
         Assert.IsNull(GameObject.Find("NextLevel"), "a última fase não tem próxima");
         Find("EndMenuButton").onClick.Invoke();
@@ -203,7 +214,7 @@ public class GameFlowTests : InputTestFixture
     }
 
     [UnityTest]
-    public IEnumerator LevelsAreWired([Values("Level1", "Level2")] string level)
+    public IEnumerator LevelsAreWired([ValueSource(nameof(AllLevels))] string level)
     {
         yield return Load(level);
         foreach (var t in Object.FindObjectsByType<Transform>(FindObjectsInactive.Include))
@@ -221,6 +232,30 @@ public class GameFlowTests : InputTestFixture
         {
             Assert.IsNotNull(trigger.clip, trigger.name);
             Assert.AreEqual(1, trigger.GetComponents<AudioSource>().Length, trigger.name);
+        }
+        int index = System.Array.IndexOf(LevelProgress.Levels, level);
+        Assert.AreEqual(index + 1 < LevelProgress.Levels.Length ? LevelProgress.Levels[index + 1] : SceneLoader.MainMenuScene,
+            UI.nextSceneName);
+        Assert.IsTrue(Application.CanStreamedLevelBeLoaded(level));
+        Assert.Greater(UI.parSeconds, 0f);
+        Assert.AreEqual(3, ThePlayer.lives, "o jogador nasceu sobre um perigo");
+        Assert.Less(Mathf.Abs(ThePlayer.GetComponent<Rigidbody2D>().linearVelocityY), 0.1f, "o jogador nasceu sem chão");
+        Assert.IsNotNull(Object.FindAnyObjectByType<Unity.Cinemachine.CinemachineImpulseListener>());
+        // A colisão do terreno é gravada na cena: precisa bater com os tiles que aparecem.
+        var ground = Object.FindAnyObjectByType<CompositeCollider2D>();
+        var map = ground.GetComponent<UnityEngine.Tilemaps.Tilemap>();
+        foreach (var cell in map.cellBounds.allPositionsWithin)
+            if (map.HasTile(cell))
+                Assert.IsTrue(ground.OverlapPoint((Vector2)map.GetCellCenterWorld(cell)), "tile sem colisão em " + cell);
+        // Espinhos e zona de queda não usam o composto: cada tile precisa estar no próprio colisor.
+        foreach (var hazard in Object.FindObjectsByType<UnityEngine.Tilemaps.TilemapCollider2D>())
+        {
+            if (!hazard.CompareTag("Damage") && !hazard.CompareTag("Die")) continue;
+            var tiles = hazard.GetComponent<UnityEngine.Tilemaps.Tilemap>();
+            foreach (var cell in tiles.cellBounds.allPositionsWithin)
+                if (tiles.HasTile(cell))
+                    Assert.Contains(hazard, Physics2D.OverlapBoxAll(tiles.GetCellCenterWorld(cell), Vector2.one * 0.9f, 0f),
+                        "perigo sem colisão em " + cell);
         }
         var camera = GameObject.Find("CinemachineCamera").transform.position;
         Assert.Less(Vector2.Distance(camera, ThePlayer.transform.position), 3f, "câmera não segue o jogador");
@@ -248,30 +283,55 @@ public class GameFlowTests : InputTestFixture
     }
 
     [UnityTest]
-    public IEnumerator TouchControlsPressKeysAndPause()
+    public IEnumerator TouchHoldMovesAndTapOrSwipeJumps()
     {
-        // O InputTestFixture liga uma checagem interna do cache de leitura (que o jogo não usa)
-        // e ela acusa o teclado virtual. As asserções abaixo continuam valendo.
-        LogAssert.ignoreFailingMessages = true;
-        yield return Load("Level1");
+        yield return Load("Level2");
         // Escondidos fora do celular; o teste os liga para exercitar o caminho do toque.
         var controls = Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject;
         Assert.IsFalse(controls.activeSelf);
         controls.SetActive(true);
         yield return null;
-        var pointer = new PointerEventData(EventSystem.current);
+        var area = GameObject.Find("TouchArea");
+        var body = ThePlayer.GetComponent<Rigidbody2D>();
+        var right = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(Screen.width * 0.8f, 100f) };
+        var other = new PointerEventData(EventSystem.current) { pointerId = 2, position = new Vector2(Screen.width * 0.2f, 100f) };
 
-        // O Player lê Keyboard.current: basta cada botão pressionar a sua tecla nele.
-        foreach (var (name, key) in new[] { ("TouchLeft", Key.LeftArrow), ("TouchRight", Key.RightArrow), ("TouchJump", Key.Space) })
-        {
-            var button = GameObject.Find(name);
-            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerDownHandler);
-            InputSystem.Update();
-            Assert.IsTrue(Keyboard.current[key].isPressed, name);
-            ExecuteEvents.Execute(button, pointer, ExecuteEvents.pointerUpHandler);
-            InputSystem.Update();
-            Assert.IsFalse(Keyboard.current[key].isPressed, name);
-        }
+        // Segurar na direita anda para a direita, sem pular.
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(0.4f);
+        Assert.Greater(body.linearVelocityX, 1f);
+        Assert.Less(body.linearVelocityY, 1f);
+
+        // Um segundo dedo pula sem interromper o movimento.
+        ExecuteEvents.Execute(area, other, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(0.1f);
+        Assert.Greater(body.linearVelocityY, 1f);
+        Assert.Greater(body.linearVelocityX, 1f);
+        ExecuteEvents.Execute(area, other, ExecuteEvents.pointerUpHandler);
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+        yield return new WaitForSeconds(2.5f);
+        Assert.AreEqual(0f, body.linearVelocityX, 0.1f);
+
+        // Arrastar para cima pula.
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        right.position += Vector2.up * Screen.height * 0.2f;
+        ExecuteEvents.Execute(area, right, ExecuteEvents.dragHandler);
+        yield return new WaitForSeconds(0.05f);
+        Assert.Greater(body.linearVelocityY, 1f);
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+        yield return new WaitForSeconds(2.5f);
+
+        // Toque curto pula.
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+        yield return new WaitForSeconds(0.05f);
+        Assert.Greater(body.linearVelocityY, 1f);
+
+        // Perder o foco com o dedo na tela não pode deixar o personagem andando.
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(0.3f);
+        area.GetComponent<TouchArea>().Cancel();
+        Assert.AreEqual(0f, TouchArea.Move);
 
         Find("TouchPause").onClick.Invoke();
         Assert.IsTrue(UI.IsPaused);
@@ -300,7 +360,8 @@ public class GameFlowTests : InputTestFixture
     {
         yield return Load("Level2");
         var player = ThePlayer;
-        player.invincibleSeconds = 0.05f;
+        // Maior que o tempo de vida de cada perigo, para cada um acertar uma vez só.
+        player.invincibleSeconds = 0.15f;
         for (int i = 0; i < 3; i++)
         {
             yield return new WaitForSeconds(0.2f);
@@ -339,12 +400,12 @@ public class GameFlowTests : InputTestFixture
         Teleport(Object.FindAnyObjectByType<Collectable>().transform.position);
         yield return new WaitForSeconds(0.2f);
         Assert.AreEqual(1, ThePlayer.Collectables);
-        Assert.AreEqual("Frutas: 1", GameObject.Find("Fruits").GetComponent<TMP_Text>().text);
+        Assert.AreEqual("Frutas: 1/3", GameObject.Find("Fruits").GetComponent<TMP_Text>().text);
     }
 
     [UnityTest]
     public IEnumerator GoalWinsAndNextButtonLoads(
-        [Values("Level1", "Level2")] string level)
+        [Values("Level1", "Level10")] string level)
     {
         yield return Load(level);
         Teleport(Object.FindAnyObjectByType<Goal>().transform.position);
@@ -357,6 +418,7 @@ public class GameFlowTests : InputTestFixture
         yield return null;
         yield return null;
         Assert.AreEqual(level == "Level1" ? "Level2" : SceneLoader.MainMenuScene, Scene);
+        Assert.IsNotNull(LevelProgress.Record(level, false), "o recorde não foi salvo");
         Assert.AreEqual(1f, Time.timeScale);
     }
 
@@ -381,5 +443,180 @@ public class GameFlowTests : InputTestFixture
             Assert.Less(Mathf.Abs(body.position.y - collider.bounds.max.y - 1f), 0.6f, "saiu de cima");
         }
         Assert.Greater(farthest, 1f, "a plataforma não se moveu");
+    }
+
+    private static string[] AllLevels => LevelProgress.Levels;
+
+    [Test]
+    public void ScoreAndStarsFollowTheRules()
+    {
+        Assert.AreEqual(1, Scoring.Stars(40f, 30f, 2, 3));
+        Assert.AreEqual(3, Scoring.Stars(30f, 30f, 3, 3));
+        Assert.AreEqual(1000 + 300 + 400 + 500, Scoring.Score(20f, 30f, 3, 0, false));
+        Assert.AreEqual(1000, Scoring.Score(90f, 30f, 0, 1, false));
+        Assert.AreEqual(2000, Scoring.Score(90f, 30f, 0, 1, true));
+        Assert.AreEqual("1:05.4", Scoring.TimeText(65.45f));
+    }
+
+    [Test]
+    public void RecordsKeepTheBestOfEachFieldAndFollowTheAccount()
+    {
+        const string account = "teste-recorde";
+        try
+        {
+            LevelProgress.Complete("Level1", new LevelRecord { level = "Level1", score = 100, time = 20f, fruits = 1, stars = 1 });
+            LevelProgress.Complete("Level1", new LevelRecord { level = "Level1", score = 50, time = 10f, fruits = 3, stars = 2 });
+            var record = LevelProgress.Record("Level1", false);
+            Assert.AreEqual(100, record.score);
+            Assert.AreEqual(10f, record.time);
+            Assert.AreEqual(3, record.fruits);
+            Assert.AreEqual(2, record.stars);
+            Assert.IsNull(LevelProgress.Record("Level1", true), "o modo Difícil tem recorde próprio");
+
+            LevelProgress.SetOwner(account);
+            Assert.AreEqual(100, LevelProgress.Record("Level1", false).score);
+            string cloud = LevelProgress.RecordsJson;
+            Assert.IsFalse(LevelProgress.MergeRecords(cloud), "recordes iguais não mudam nada");
+            LevelProgress.SetOwner("");
+            Assert.IsNull(LevelProgress.Record("Level1", false));
+        }
+        finally
+        {
+            PlayerPrefs.SetString(LevelProgress.OwnerPref, account);
+            LevelProgress.Forget();
+        }
+    }
+
+    [UnityTest]
+    public IEnumerator HazardKeepsHurtingWhileTouched()
+    {
+        yield return Load("Level2");
+        var player = ThePlayer;
+        player.invincibleSeconds = 0.2f;
+        player.jumpForce = 0f; // Sem o empurrão, o jogador continua encostado.
+        var hazard = Hazard("Damage");
+        hazard.GetComponent<BoxCollider2D>().size = new Vector2(4f, 0.5f);
+        hazard.transform.position = player.transform.position + Vector3.down * 0.9f;
+        // Em tempo real: a derrota zera o timeScale.
+        yield return new WaitForSecondsRealtime(1.2f);
+        Assert.AreEqual(0, player.lives);
+    }
+
+    [UnityTest]
+    public IEnumerator EnemyPatrolsWithoutBeingPushed()
+    {
+        yield return Load("Level2");
+        var enemy = Object.FindAnyObjectByType<Enemy>();
+        var body = enemy.GetComponent<Rigidbody2D>();
+        Assert.AreEqual(RigidbodyType2D.Kinematic, body.bodyType);
+        Vector2 start = body.position;
+        yield return new WaitForSeconds(1f);
+        Assert.Greater(Mathf.Abs(body.position.x - start.x), 1f);
+        Assert.AreEqual(start.y, body.position.y, 0.05f);
+        Assert.AreEqual(0f, body.rotation, 0.01f);
+    }
+
+    [UnityTest]
+    public IEnumerator WallSlidesAndJumpsAway()
+    {
+        yield return Load("Level2");
+        // O toque segura a direção: neste teste a tecla mantida chegou como solta ao FixedUpdate
+        // (causa não confirmada; suspeita: Editor sem foco).
+        Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject.SetActive(true);
+        yield return null;
+        var area = GameObject.Find("TouchArea");
+        var right = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(Screen.width * 0.8f, 100f) };
+        var other = new PointerEventData(EventSystem.current) { pointerId = 2, position = new Vector2(Screen.width * 0.2f, 100f) };
+
+        var wall = new GameObject("Wall") { layer = LayerMask.NameToLayer("Ground") };
+        wall.AddComponent<BoxCollider2D>().size = new Vector2(1f, 30f);
+        var body = ThePlayer.GetComponent<Rigidbody2D>();
+        wall.transform.position = new Vector3(body.position.x + 1.17f, body.position.y + 8f);
+        Teleport(body.position + Vector2.up * 6f);
+
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(0.6f);
+        Assert.AreEqual(-ThePlayer.wallSlideSpeed, body.linearVelocityY, 0.5f, "não deslizou");
+        ExecuteEvents.Execute(area, other, ExecuteEvents.pointerDownHandler);
+        yield return new WaitForSeconds(0.05f);
+        Assert.Greater(body.linearVelocityY, 5f, "não subiu");
+        Assert.Less(body.linearVelocityX, -1f, "não se afastou da parede");
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+    }
+
+    // Paredes obrigatórias das fases: sem subir nelas, as fases seguintes nunca são liberadas.
+    [UnityTest]
+    public IEnumerator RequiredWallsCanBeClimbed(
+        [Values("Level5:13:-2:15:7", "Level5:49:0:52:10", "Level9:29:-2:31:7", "Level10:26:-2:29:7", "Level10:75:0:78:11")]
+        string wall)
+    {
+        var parts = wall.Split(':');
+        float x = float.Parse(parts[1]), floor = float.Parse(parts[2]), face = float.Parse(parts[3]), top = float.Parse(parts[4]);
+        yield return Load(parts[0]);
+        foreach (var enemy in Object.FindObjectsByType<Enemy>()) enemy.gameObject.SetActive(false);
+        Object.FindAnyObjectByType<TouchOnly>(FindObjectsInactive.Include).gameObject.SetActive(true);
+        yield return null;
+        var area = GameObject.Find("TouchArea");
+        var right = new PointerEventData(EventSystem.current) { pointerId = 1, position = new Vector2(Screen.width * 0.8f, 100f) };
+        var other = new PointerEventData(EventSystem.current) { pointerId = 2, position = new Vector2(Screen.width * 0.2f, 100f) };
+        Teleport(new Vector2(x, floor + 1f));
+        yield return new WaitForSeconds(0.3f);
+
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerDownHandler);
+        var body = ThePlayer.GetComponent<Rigidbody2D>();
+        bool climbed = false;
+        float nextTap = 0f, highest = floor;
+        // Tempo real: se o jogador morrer, o timeScale zera e o Time.time para.
+        float deadline = Time.realtimeSinceStartup + 12f;
+        while (Time.realtimeSinceStartup < deadline && !climbed && !UI.HasEnded)
+        {
+            highest = Mathf.Max(highest, body.position.y);
+            climbed = body.position.x > face + 0.3f && body.position.y > top;
+            if (Time.time >= nextTap)
+            {
+                nextTap = Time.time + 0.4f;
+                ExecuteEvents.Execute(area, other, ExecuteEvents.pointerDownHandler);
+            }
+            yield return null;
+        }
+        ExecuteEvents.Execute(area, right, ExecuteEvents.pointerUpHandler);
+        Assert.IsTrue(climbed, "não subiu; altura máxima " + highest + ", x " + body.position.x);
+    }
+
+    [UnityTest]
+    public IEnumerator HardModeHasOneLifeAndATimeLimit()
+    {
+        GameSettings.Hard = true;
+        yield return Load("Level2");
+        Assert.AreEqual(1, ThePlayer.lives);
+        Assert.IsFalse(UI.HasEnded);
+        UI.parSeconds = 0.5f;
+        yield return new WaitForSecondsRealtime(0.5f);
+        Assert.IsTrue(UI.HasEnded);
+        Assert.AreEqual("TEMPO ESGOTADO", GameObject.Find("EndPhaseText").GetComponent<TMP_Text>().text);
+    }
+
+    [UnityTest]
+    public IEnumerator LosingFocusPauses()
+    {
+        yield return Load("Level2");
+        UI.AutoPause();
+        Assert.IsTrue(UI.IsPaused);
+        Assert.AreEqual(0f, Time.timeScale);
+    }
+
+    [UnityTest]
+    public IEnumerator MusicPlaysAndVolumeCycles()
+    {
+        yield return Load(SceneLoader.MainMenuScene);
+        var music = GameObject.Find("Music").GetComponent<AudioSource>();
+        Assert.IsNotNull(music.clip);
+        Assert.IsTrue(music.loop);
+        GameSettings.MusicVolume = 1f;
+        var button = Find("MusicButton");
+        button.onClick.Invoke();
+        Assert.AreEqual(0.5f, GameSettings.MusicVolume);
+        button.onClick.Invoke();
+        Assert.AreEqual(0f, music.volume);
     }
 }
