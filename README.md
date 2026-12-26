@@ -85,6 +85,8 @@ fazem sentido no chão).
 4. No objeto `LevelUI` da cena, ajuste `Next Scene Name` e `Par Seconds` (tempo-alvo). Na fase anterior, aponte
    `Next Scene Name` para a nova.
 5. A câmera precisa do componente `CinemachineImpulseListener` (tremor ao levar dano).
+6. Mantenha o objeto `Invisible Wall` (vem junto na cópia): é a parede que impede sair pela esquerda. É um
+   `Tilemap` com o renderer desligado, fora da layer `Ground` para não servir de apoio ao wall jump.
 
 Referências de alcance do jogador: vãos de até 6 unidades e degraus de até 4 com um pulo. Paredes com mais de
 8 unidades só com wall jump.
